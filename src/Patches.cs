@@ -83,3 +83,32 @@ namespace PotionVR
         static bool Prefix() => !VRMod.Active;
     }
 }
+
+namespace PotionVR
+{
+    /// <summary>
+    /// With DebugInput (or in a test run): log what the game records about bottles. The co-op mod syncs through these
+    /// same records, so a hand action that shows up here is seen by the other player too.
+    /// </summary>
+    [HarmonyLib.HarmonyPatch(typeof(Il2CppCodeBase.Services.PotionsPersistenceService.PotionsPersistence))]
+    static class PersistenceLogPatch
+    {
+        static bool On => Settings.DebugInput || Test.TestHarness.Running;
+        static string N(Il2CppCodeBase.Components.Potions.PotionFacade p) => p != null ? $"{p.name}#{p.Uid}" : "-";
+
+        [HarmonyLib.HarmonyPostfix, HarmonyLib.HarmonyPatch(nameof(Il2CppCodeBase.Services.PotionsPersistenceService.PotionsPersistence.RecordDropped))]
+        static void Dropped(Il2CppCodeBase.Components.Potions.PotionFacade potion) { if (On) Log.Msg($"persist: dropped {N(potion)} at {potion?.transform.position}"); }
+
+        [HarmonyLib.HarmonyPostfix, HarmonyLib.HarmonyPatch(nameof(Il2CppCodeBase.Services.PotionsPersistenceService.PotionsPersistence.RecordPlaced))]
+        static void Placed(Il2CppCodeBase.Components.Potions.PotionFacade potion) { if (On) Log.Msg($"persist: placed {N(potion)} at {potion?.transform.position}"); }
+
+        [HarmonyLib.HarmonyPostfix, HarmonyLib.HarmonyPatch(nameof(Il2CppCodeBase.Services.PotionsPersistenceService.PotionsPersistence.RecordShelved))]
+        static void Shelved(Il2CppCodeBase.Components.Potions.PotionFacade potion, Il2CppCodeBase.Components.Slots.SlotFacade slot) { if (On) Log.Msg($"persist: shelved {N(potion)} in {(slot != null ? slot.name : "-")}"); }
+
+        [HarmonyLib.HarmonyPostfix, HarmonyLib.HarmonyPatch(nameof(Il2CppCodeBase.Services.PotionsPersistenceService.PotionsPersistence.RecordHandRow))]
+        static void HandRow() { if (On) Log.Msg($"persist: hand row ({Hands.AimTracker.Data?.HeldPotions.Count} bottles)"); }
+
+        [HarmonyLib.HarmonyPostfix, HarmonyLib.HarmonyPatch(nameof(Il2CppCodeBase.Services.PotionsPersistenceService.PotionsPersistence.RecordApronRow))]
+        static void ApronRow() { if (On) Log.Msg($"persist: apron row ({Hands.AimTracker.Data?.ApronPotions.Count} bottles)"); }
+    }
+}

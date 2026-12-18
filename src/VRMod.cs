@@ -153,6 +153,7 @@ namespace PotionVR
                 Hands.HandView.BeforeRender();
                 Hands.PotionBelt.BeforeRender();
                 Hands.AimRay.Draw();
+                Hands.HandMarkers.Draw();
                 VRPointer.Draw();
                 DesktopView.BeforeRender();
             }

@@ -1,0 +1,13 @@
+# What the game's own drop (B) does with a bottle: where it lands, its parent and whether it stands.
+head 0 1.6 0 0 0 0
+wait 12
+tap right primary
+waitstate Playing 90
+wait 3
+walkto potion 0 1.5 20
+head 0 1.6 0 40 0 0
+wait 0.5
+tap right secondary
+wait 3
+mech 3
+quit

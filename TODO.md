@@ -10,6 +10,8 @@ otherwise.
 
 These are fixed in the simulator but not yet confirmed on a real headset:
 
+- [ ] Physical grabbing: grab what the hand is on, let go anywhere, hand dots and reach buzz
+
 - [ ] Trigger clicks in menus
 - [ ] Live desktop window (left-eye mirror)
 - [ ] Controller aim matches the laser
@@ -27,7 +29,10 @@ These are fixed in the simulator but not yet confirmed on a real headset:
       turned off. The scene is darker than on a monitor, with no bloom or colour grading.
 - [ ] **Floor height is not calibrated.** The game's eye is at 1.82 m, so floor bottles need `DuckHeight` or a little
       bending.
-- [ ] **Apron bottles** can be taken from and returned to the belt, but not poured or shelved by hand. Untested in-game.
+- [ ] **Apron bottles** can be taken, shelved and put down by hand, but not poured.
+- [ ] **Undo (X) after hand grabs and let-goes is untested**: they call the game's grab and release directly, which
+      may not record an undo step the way the aimed Interact does.
+- [ ] **Hands don't push things**: a hand only grabs; it does not knock or push bottles.
 - [ ] **The pause panel is small.** Tune `MenuWidth` / `MenuDistance`.
 - [ ] **Button prompts flip:** while pointing, the game's prompts show keyboard/mouse symbols.
 
@@ -38,7 +43,7 @@ These are fixed in the simulator but not yet confirmed on a real headset:
 
 ### Tier 3 (later)
 
-- [ ] Physical grabbing (hands as real colliders, not routed through aim).
+- [ ] Pushing and knocking bottles with the hands (the game has `PotionFacade.Knock`; needs a co-op sync check).
 - [ ] Room-scale pushing (walking in the room moves the hero and collides).
 - [ ] Co-op VR overlays: the co-op status and the other player's name in the headset; send leaning and hand poses.
 
@@ -89,3 +94,14 @@ These are fixed in the simulator but not yet confirmed on a real headset:
       selects the previous bottle again
 - [x] Button mapping documented in [CONTROLS.md](CONTROLS.md)
 - [x] One log line per controller shows whether the runtime gives an aim pose and how it sits against the hand
+
+### Physical grabbing
+
+- [x] A closing hand takes the bottle it is on with the game's own grab (`HeroPotionPicker.Grab`), no aim: other
+      bottles in between and the hero's reach no longer matter. Into the apron when the hand row is full.
+- [x] Letting go next to a free slot shelves with the game's `ShelveInto`, also apron bottles
+- [x] Letting go away from the belt (`BeltReturnRadius`) drops the bottle where the hand is, like the game's drop
+      (out of the row, recorded as dropped, the same parent); slowly above a surface it floats onto it (`LetGo`)
+- [x] Hand dots (`HandMarkers`) and a light buzz when a bottle comes into reach
+- [x] `persist:` log of the game's bottle records (what the co-op mod syncs), with `DebugInput` and in tests
+- [x] Test script `physical.txt`

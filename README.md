@@ -34,8 +34,11 @@ through OpenXR, using [MelonLoader](https://github.com/LavaGang/MelonLoader).
   - Tilt a bottle over the bottle in your other hand to pour into it (the game's own pour: only the same essence,
     or into an empty bottle; a refused pour gives a double buzz).
   - Tilt a bottle towards a vat or a shelved bottle to pour there.
-  - Let go of a bottle next to a free shelf slot to shelve it; let go during a fast swing to throw it.
-  - Close an empty hand on a bottle in the world (a shelf, the floor, the pile) to grab it.
+  - Let go of a bottle next to a free shelf slot to shelve it; let go during a fast swing to throw it; let go near
+    the belt to hang it back; let go anywhere else and it falls, or floats onto the table or floor right below.
+  - Physical grabbing: close an empty hand on a bottle in the world (a shelf, the floor, the pile) and it is in your
+    hand, whatever you look at. A dot shows where each hand grabs and lights up (with a light buzz) when a bottle is
+    in reach.
   - Duck (pull the left trigger, pull again to stand up) to reach the floor without bending down.
 - With `HandMode = row` the game's bottle row follows the left hand instead, as before: tilt the left hand to
   pour, flick it to throw.
@@ -140,6 +143,9 @@ shows `settings reloaded: <key>=<value>, ...` and the new values apply. No resta
 | `BeltCurve` | `0.8` | How much the belt curves around the body (0: straight). |
 | `BeltFollowDegrees` | `30` | The belt turns with the body once the head looks more than this far away. |
 | `BeltTakeRadius` | `0.12` | A closing hand takes a belt bottle within this distance (m). |
+| `BeltReturnRadius` | `0.25` | Letting go of a bottle within this distance of the belt (m) hangs it back on the belt. |
+| `LetGo` | `"drop"` | Letting go away from the belt and any free shelf slot: `drop` (it falls, or floats onto the surface right below), `belt` (back to the belt). |
+| `HandMarkers` | `true` | Show a dot where each empty hand grabs; it lights up when a bottle is in reach. |
 | **Bottles in the hand** | | |
 | `BottleScale` | `1` | Size of bottles on the belt and in the hands (1: as on the shelves). |
 | `BottleOffsetX` / `Y` / `Z` | `0` / `-0.06` / `0` | Bottle position relative to the grip in metres (right, up along the fist, forward). |
@@ -148,7 +154,7 @@ shows `settings reloaded: <key>=<value>, ...` and the new values apply. No resta
 | `TiltPourDegrees` | `100` | Tilting a held bottle this far from upright starts pouring. |
 | `TiltStopDegrees` | `60` | Straightening below this stops pouring. |
 | `PourOverRadius` | `0.15` | Pouring into the other hand's bottle works within this distance (m). |
-| `GrabRadius` | `0.1` | An empty hand grabs a bottle in the world within this distance (m). |
+| `GrabRadius` | `0.1` | An empty hand grabs a bottle in the world within this distance (m), no aiming needed. |
 | `ShelveRadius` | `0.15` | Letting go next to a free shelf slot within this distance shelves the bottle (m). |
 | `ThrowSpeed` | `1.8` | Letting go while the hand moves faster than this (m/s) throws. |
 | **Ducking, feedback, spectator** | | |
@@ -214,7 +220,8 @@ Once a second, an `input:` block with:
 - the belt height and the duck offset
 
 Plus one line for every pointer press and release (with the selected menu entry), turn, duck, recenter (with its
-cause, such as button or runtime) and vibration.
+cause, such as button or runtime) and vibration, and a `persist:` line for every bottle the game records (into the
+hand or apron row, shelved, dropped): the co-op mod syncs through these same records.
 
 **For a bug report:** turn `DebugInput` on, play the moment that goes wrong, note the time, and send `Latest.log`.
 

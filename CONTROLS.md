@@ -55,13 +55,18 @@ These work with any controller.
 | Gesture | Effect |
 |---|---|
 | Close the grip on a belt bottle | That hand holds it (it becomes the game's selected bottle). |
-| Open the grip | The bottle hangs back on the belt. |
-| Open the grip next to a free shelf slot | The bottle is shelved there. |
+| Open the grip near the belt (within 25 cm) | The bottle hangs back on the belt. |
+| Open the grip next to a free shelf slot | The bottle is shelved there (also apron bottles). |
 | Open the grip during a fast swing (> 1.8 m/s) | The bottle is thrown with the hand's velocity. |
+| Open the grip slowly, bottle upright, just above a table or the floor | The bottle floats down onto that spot (like the game's drop). |
+| Open the grip anywhere else | The bottle falls from your hand. (`LetGo = belt`: it goes back to the belt instead.) |
 | Tilt a held bottle (> 100°) over the other hand's bottle | Pour into it; straighten to stop. |
 | Tilt a held bottle towards a vat or a shelved bottle | Pour there (aimed with that hand). |
-| Close an empty hand on a bottle in the world | Grab it (the game checks reach and room). |
+| Close an empty hand on a bottle in the world (shelf, table, floor, pile) | Grab it: whatever the hand is on, no aiming needed. Into the hand row, or the apron when the hand row is full. |
 | Left trigger | Duck to reach the floor without bending (pull again to stand up). |
+
+A small dot shows where each empty hand grabs; it lights up, with a light buzz, when a bottle is in reach
+(`HandMarkers`).
 
 The belt follows your body, not your gaze: it turns with you once your head turns more than 30° away. Apron rows
 (once unlocked in the game) hang below the hand row; apron bottles can be taken out and looked at, but pouring and

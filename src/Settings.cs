@@ -20,11 +20,13 @@ namespace PotionVR
         static MelonPreferences_Entry<bool> _enabled, _leftHanded, _debugInput, _gameCrosshair;
         static MelonPreferences_Entry<string> _runtime, _testScript, _handMode, _desktopView;
         // Turning
-        static MelonPreferences_Entry<bool> _snapTurn, _duckToggle;
+        static MelonPreferences_Entry<bool> _snapTurn, _duckToggle, _handMarkers;
         static MelonPreferences_Entry<double> _snapDegrees, _smoothSpeed;
         // Menus
         static MelonPreferences_Entry<double> _menuDistance, _menuWidth;
         // Belt and bottles
+        static MelonPreferences_Entry<string> _letGo;
+        static MelonPreferences_Entry<double> _beltReturnRadius;
         static MelonPreferences_Entry<double> _beltBelowHead, _beltForward, _beltSpacing, _beltCurve, _beltFollow, _takeRadius;
         static MelonPreferences_Entry<double> _bottleScale, _bottleX, _bottleY, _bottleZ, _gripPitch;
         // Pouring, world
@@ -57,6 +59,10 @@ namespace PotionVR
 
         public static float BottleScale => Math.Max(0.05f, F(_bottleScale));
         public static UnityEngine.Vector3 BottleOffset => new(F(_bottleX), F(_bottleY), F(_bottleZ));
+        /// <summary>"drop": letting go away from the belt sets the bottle down or lets it fall. "belt": it goes back to the belt.</summary>
+        public static string LetGo => (_letGo.Value ?? "drop").Trim().ToLowerInvariant();
+        public static bool HandMarkers => _handMarkers.Value;
+        public static float BeltReturnRadius => Math.Max(0.05f, F(_beltReturnRadius));
         public static float GripPitch => F(_gripPitch);
         public static float TiltPourDegrees => F(_tiltPour);
         public static float TiltStopDegrees => F(_tiltStop);
@@ -96,6 +102,9 @@ namespace PotionVR
             _beltSpacing = E("BeltSpacing", 0.14, "Distance between bottles on the belt in metres");
             _beltCurve = E("BeltCurve", 0.8, "How much the belt curves around the body (0: straight)");
             _beltFollow = E("BeltFollowDegrees", 30.0, "The belt turns with the body once the head looks more than this many degrees away");
+            _beltReturnRadius = E("BeltReturnRadius", 0.25, "Letting go of a bottle within this distance of the belt (metres) hangs it back on the belt");
+            _handMarkers = E("HandMarkers", true, "Show a small dot where each empty hand grabs; it lights up when a bottle is in reach");
+            _letGo = E("LetGo", "drop", "Letting go of a bottle away from the belt and any free shelf slot: drop (set down on the surface below, or it falls), belt (back to the belt)");
             _takeRadius = E("BeltTakeRadius", 0.12, "A closing hand takes a belt bottle within this distance (metres)");
 
             _bottleScale = E("BottleScale", 1.0, "Size of bottles on the belt and in the hands (1: as on the shelves)");

@@ -78,7 +78,7 @@ namespace PotionVR.Test
             {
                 var p = list[i].Item2;
                 var slot = p.GetComponentInParent<SlotFacade>();
-                sb.Append($"\n  near {list[i].Item1:F1}m {p.name} uid={p.Uid} label={p.Family} {Liquid(p.Contents)} sealed={p.IsSealed} slot={(slot != null ? slot.name : "-")} layer={p.gameObject.layer}");
+                sb.Append($"\n  near {list[i].Item1:F1}m {p.name} uid={p.Uid} label={p.Family} {Liquid(p.Contents)} sealed={p.IsSealed} slot={(slot != null ? slot.name : "-")} layer={p.gameObject.layer} parent={(p.transform.parent != null ? Diagnostics.Path(p.transform.parent) : "-")} {p.CarryState.Value} upright={Vector3.Angle(p.transform.up, Vector3.up):F0}");
             }
             sb.Append($"\n  potions in scene: {list.Count}");
 

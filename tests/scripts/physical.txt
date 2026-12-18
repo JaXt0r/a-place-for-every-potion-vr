@@ -1,0 +1,90 @@
+# Physical grabbing: the hand takes what it touches (no aim), lets go anywhere: set down, falls, back to the belt
+# near it, shelved next to a free slot. Changes the save: back it up first and restore afterwards.
+head 0 1.6 0 0 0 0
+wait 12
+tap right primary
+waitstate Playing 90
+wait 3
+debuginput 1
+hand left -0.25 1.0 0.3 0 0 0
+hand right 0.25 1.0 0.3 0 0 0
+# room in the hand row: drop the selected bottle
+tap right secondary
+wait 1.5
+heldbase
+mech 0
+
+# 1. grab a shelved bottle while the eye looks elsewhere (no aim on it)
+walkto shelved 0 0.6 20
+wait 0.5
+head 0 1.6 0 0 120 0
+handat right shelved 0
+wait 0.3
+screenshot phys_reach
+grip right 1
+wait 1
+belt
+expect held=+1
+expect righthand=full
+
+# 2. let go in front of the body, high above the floor, far from the belt: it falls
+hand right 0.3 1.5 0.6 0 0 0
+head 0 1.6 0 30 0 0
+wait 0.4
+grip right 0
+wait 2.5
+belt
+expect held=+0
+expect righthand=empty
+screenshot phys_fallen
+
+# 3. grab it again from the floor (or any bottle the hand is on) and set it down just above the floor
+handat right potion 0
+wait 0.3
+grip right 1
+wait 1
+expect righthand=full
+expect held=+1
+# held upright and still, ~20 cm above the floor in front of the body: set down standing
+hand right 0.3 0.05 0.6 0 0 0
+head 0 1.6 0 50 0 0
+wait 0.5
+grip right 0
+wait 2
+belt
+expect held=+0
+screenshot phys_setdown
+mech 4
+
+# 4. take a belt bottle and let go next to the belt: it hangs back on the belt
+head 0 1.6 0 0 0 0
+hand right 0.25 1.0 0.3 0 0 0
+wait 2
+handbelt right 0
+wait 0.2
+grip right 1
+wait 0.3
+expect righthand=full
+handbelt right 0 0.05 0.05 0
+wait 0.3
+grip right 0
+wait 1
+expect held=+0
+expect righthand=empty
+
+# 5. take a belt bottle and let go next to a free slot: shelved (the game's own shelve, no aim)
+handbelt right 0
+wait 0.2
+grip right 1
+wait 0.3
+walkto freeslot 0 0.7 20
+wait 0.5
+head 0 1.6 0 0 120 0
+handat right freeslot 0
+wait 0.5
+grip right 0
+wait 1.5
+belt
+expect held=-1
+expect righthand=empty
+quit

@@ -51,7 +51,13 @@ namespace PotionVR.Hands
             public bool GrabPressed;
             public readonly HashSet<System.IntPtr> Before = new();
             public float Tilt;
+            public bool InReach; // empty and open hand with a belt or world bottle to close on
         }
+
+        /// <summary>For the hand markers: is this hand empty and open with a bottle in reach?</summary>
+        public static bool InReach(bool right) => Active && SideOf(right).InReach;
+        /// <summary>Is this hand holding (or grabbing) something?</summary>
+        public static bool Busy(bool right) => Active && (SideOf(right).Potion != null || SideOf(right).Grabbing != null || SideOf(right).Hand.Gripped);
 
         static readonly Side Left = new() { Right = false }, Right = new() { Right = true };
         static readonly BodyYaw Body = new();
@@ -169,6 +175,7 @@ namespace PotionVR.Hands
 
             UpdateShelving();
             CheckPour();
+            CheckPutDown();
             KeepSelection(d);
             KeepDown(d);
 
@@ -253,6 +260,7 @@ namespace PotionVR.Hands
             s.Tilt = Vector3.Angle(h.Rotation * Vector3.up, Vector3.up);
 
             var other = SideOf(!s.Right);
+            UpdateReach(s, h, other.Hand.Holding);
             var ev = s.Hand.Update(h.Grip, ToN(GripCenter(h)), Slots, other.Hand.Holding, S, out var slot);
             switch (ev)
             {
@@ -273,6 +281,43 @@ namespace PotionVR.Hands
         }
 
         static Vector3 GripCenter(in HandState h) => h.Position;
+
+        /// <summary>Reach feedback: a light tick when an open, empty hand comes within grabbing distance of a bottle.</summary>
+        static void UpdateReach(Side s, in HandState h, int takenByOther)
+        {
+            var was = s.InReach;
+            s.InReach = false;
+            if (s.Potion == null && s.Grabbing == null && !s.Hand.Gripped)
+            {
+                var c = ToN(GripCenter(h));
+                for (var i = 0; i < Slots.Count && !s.InReach; i++)
+                    s.InReach = i != takenByOther && NVec.Distance(c, Slots[i] + new NVec(0f, S.CenterHeight, 0f)) <= S.TakeRadius;
+                if (!s.InReach)
+                    s.InReach = WorldBottleAt(VRRig.TrackingToWorld(GripCenter(h))) != null;
+            }
+            if (s.InReach && !was)
+                VRInput.Haptic(s.Right, 0.12f, 0.015f);
+        }
+
+        /// <summary>The nearest loose or shelved bottle within grabbing distance of this world point, if any.</summary>
+        static PotionFacade WorldBottleAt(Vector3 center)
+        {
+            PotionFacade best = null;
+            var bestDist = float.MaxValue;
+            foreach (var c in Physics.OverlapSphere(center, GrabRadius, Physics.DefaultRaycastLayers | (1 << 8), QueryTriggerInteraction.Ignore))
+            {
+                var p = c != null ? c.GetComponentInParent<PotionFacade>() : null;
+                if (p == null || Potions.Contains(p) || p.IsViewModel)
+                    continue;
+                var dist = (c.ClosestPoint(center) - center).sqrMagnitude;
+                if (dist < bestDist)
+                {
+                    best = p;
+                    bestDist = dist;
+                }
+            }
+            return best;
+        }
 
         /// <summary>Where a held bottle's pivot is, in the world.</summary>
         static void HeldPose(in HandState h, out Vector3 pos, out Quaternion rot)
@@ -305,40 +350,88 @@ namespace PotionVR.Hands
         static void TryWorldGrab(Side s, in HandState h)
         {
             var center = VRRig.TrackingToWorld(GripCenter(h));
-            PotionFacade best = null;
-            var bestDist = float.MaxValue;
-            foreach (var c in Physics.OverlapSphere(center, GrabRadius, Physics.DefaultRaycastLayers | (1 << 8), QueryTriggerInteraction.Ignore))
-            {
-                var p = c != null ? c.GetComponentInParent<PotionFacade>() : null;
-                if (p == null || Potions.Contains(p))
-                    continue;
-                var dist = (c.ClosestPoint(center) - center).sqrMagnitude;
-                if (dist < bestDist)
-                {
-                    best = p;
-                    bestDist = dist;
-                }
-            }
+            var best = WorldBottleAt(center);
             if (best == null)
             {
                 s.Hand.GrabFailed();
                 return;
             }
-            // Aim the game's sensor at that bottle from the eye, and let the game grab it (it checks reach and room).
+            if (DirectGrab(s, best))
+                return;
+            // Fallback: aim the game's sensor at that bottle from the eye, and let the game grab it (it checks reach and room).
             var target = best.GetComponentInChildren<Collider>() is { } col ? col.bounds.center : best.transform.position;
             var eye = VRRig.Camera != null ? VRRig.Camera.transform.position : center + Vector3.up;
             ControllerAim.SetOverride(eye, Quaternion.LookRotation((target - eye).normalized, Vector3.up));
-            s.Before.Clear();
-            foreach (var p in Potions)
-                if (p != null)
-                    s.Before.Add(p.Pointer);
-            s.Grabbing = best;
-            s.GrabPressed = false;
-            s.GrabUntil = Time.unscaledTime + 1f;
+            BeginGrab(s, best);
             Event($"{Hand(s)} reaches for {Name(best)}");
         }
 
-        // ---- release: throw, shelve, back to the belt ----
+        /// <summary>
+        /// The hand is on the bottle: take it with the game's own grab (the method its Interact ends in), into the hand
+        /// row, or into the apron when the hand row is full. No aim, so neither other bottles in between nor the hero's
+        /// reach matter: the player's arm is the reach. The game records the new rows (and the co-op mod syncs them).
+        /// False: not done (the aim-based grab is tried instead).
+        /// </summary>
+        static bool DirectGrab(Side s, PotionFacade p)
+        {
+            var picker = VRRig.Hero != null ? VRRig.Hero._picker : null;
+            if (picker == null || p.IsViewModel || p.IsFixture || p.IsAwayOnErrand || p.IsPouringOut || p.IsReceiving
+                || p.IsDraining || p.IsHanging)
+                return false;
+            var slot = p.GetComponentInParent<SlotFacade>();
+            BeginGrab(s, p);
+            bool ok;
+            string into;
+            try
+            {
+                if (picker.HasHandRoom)
+                {
+                    into = "hand";
+                    ok = picker.Grab(p, slot);
+                }
+                else if (picker.HasApronRoom)
+                {
+                    into = "apron";
+                    ok = picker.GrabIntoApron(p, slot);
+                }
+                else
+                {
+                    Event($"{Hand(s)} grab of {Name(p)} refused: hand and apron full");
+                    s.Grabbing = null;
+                    s.Hand.GrabFailed();
+                    Buzz2(s.Right);
+                    return true;
+                }
+            }
+            catch (System.Exception e)
+            {
+                Log.Warn($"belt: direct grab of {Name(p)} failed: {e.Message}");
+                ok = false;
+                into = "-";
+            }
+            if (!ok)
+            {
+                s.Grabbing = null;
+                Event($"{Hand(s)}: direct grab of {Name(p)} not taken, trying the aimed grab");
+                return false;
+            }
+            s.GrabPressed = true; // nothing to press: Resync hands the bottle over once it is in the row
+            Event($"{Hand(s)} grabs {Name(p)}{(slot != null ? $" from {slot.name}" : "")} into the {into}");
+            return true;
+        }
+
+        static void BeginGrab(Side s, PotionFacade p)
+        {
+            s.Before.Clear();
+            foreach (var q in Potions)
+                if (q != null)
+                    s.Before.Add(q.Pointer);
+            s.Grabbing = p;
+            s.GrabPressed = false;
+            s.GrabUntil = Time.unscaledTime + 1f;
+        }
+
+        // ---- release: throw, shelve, back to the belt, put down ----
 
         static void Release(Side s, int slot)
         {
@@ -346,29 +439,154 @@ namespace PotionVR.Hands
             s.Potion = null;
             if (p == null)
                 return;
-            var speed = (VRRig.TrackingToWorldRotation * s.Velocity).magnitude;
+            var h = s.Right ? VRInput.Right : VRInput.Left;
+            var velocity = VRRig.TrackingToWorldRotation * s.Velocity;
+            var speed = velocity.magnitude;
             var index = Potions.IndexOf(p);
-            if (speed >= ThrowSpeed && index >= 0 && index < _handCount)
+            var fromApron = index >= _handCount;
+            if (index < 0)
+                return;
+            if (speed >= ThrowSpeed && !fromApron)
             {
                 SelectFor(p);
-                HandGestures.Throw(p, VRRig.TrackingToWorldRotation * s.Velocity);
+                HandGestures.Throw(p, velocity);
                 Event($"{Hand(s)} threw {Name(p)} at {speed:F1} m/s");
                 return;
             }
-            var freeSlot = FreeSlotNear(Mouth(s) - (VRRig.TrackingToWorld(s.Right ? VRInput.Right.Rotation : VRInput.Left.Rotation) * Vector3.up) * (MouthHeight * 0.5f));
-            if (freeSlot != null && index >= 0 && index < _handCount && _shelving == null)
+            var freeSlot = FreeSlotNear(Mouth(s) - (VRRig.TrackingToWorld(h.Rotation) * Vector3.up) * (MouthHeight * 0.5f));
+            if (freeSlot != null && _shelving == null)
             {
-                SelectFor(p);
-                _shelving = p;
-                _shelveSlot = freeSlot;
-                _shelveUntil = Time.unscaledTime + 1f;
-                _shelvePressed = false;
-                AimAt(freeSlot.transform.position + Vector3.up * 0.05f);
-                Event($"{Hand(s)} shelves {Name(p)} into {freeSlot.name}");
-                return;
+                if (DirectShelve(s, p, freeSlot, fromApron))
+                    return;
+                if (!fromApron)
+                {
+                    SelectFor(p);
+                    _shelving = p;
+                    _shelveSlot = freeSlot;
+                    _shelveUntil = Time.unscaledTime + 1f;
+                    _shelvePressed = false;
+                    AimAt(freeSlot.transform.position + Vector3.up * 0.05f);
+                    Event($"{Hand(s)} shelves {Name(p)} into {freeSlot.name} (aimed)");
+                    return;
+                }
             }
+            if (Settings.LetGo == "drop" && !NearBelt(h) && PutDown(s, p, fromApron, h, velocity))
+                return;
             VRInput.Haptic(s.Right, 0.2f, 0.02f);
             Event($"{Hand(s)} put {Name(p)} back (belt {slot})");
+        }
+
+        /// <summary>The hand is close to the belt: letting go there hangs the bottle back on it.</summary>
+        static bool NearBelt(in HandState h)
+        {
+            var c = ToN(GripCenter(h));
+            var r = Settings.BeltReturnRadius;
+            foreach (var slot in Slots)
+                if (NVec.Distance(c, slot + new NVec(0f, S.CenterHeight, 0f)) <= r)
+                    return true;
+            return false;
+        }
+
+        /// <summary>Shelve with the game's own method (also apron bottles). False: not done.</summary>
+        static bool DirectShelve(Side s, PotionFacade p, SlotFacade slot, bool fromApron)
+        {
+            var picker = VRRig.Hero != null ? VRRig.Hero._picker : null;
+            if (picker == null)
+                return false;
+            bool ok;
+            try { ok = picker.ShelveInto(p, slot, fromApron, false); }
+            catch (System.Exception e)
+            {
+                Log.Warn($"belt: shelving {Name(p)} failed: {e.Message}");
+                ok = false;
+            }
+            Event($"{Hand(s)} shelves {Name(p)} into {slot.name}{(fromApron ? " from the apron" : "")}: {(ok ? "ok" : "refused")}");
+            if (ok)
+                VRInput.Haptic(s.Right, 0.4f, 0.05f);
+            return ok;
+        }
+
+        /// <summary>
+        /// Let go away from the belt and any free slot: the bottle leaves the hero's rows where the hand is, like the
+        /// game's own drop does it (out of the carry row, under the dropped-bottles root, both recorded). Held upright
+        /// and slowly just above a surface, it floats down onto that spot (the game's drop motion; loose bottles settle
+        /// on their side, as with the game's own drop); otherwise it falls with the hand's velocity.
+        /// False: not done (back to the belt).
+        /// </summary>
+        static bool PutDown(Side s, PotionFacade p, bool fromApron, in HandState h, Vector3 velocity)
+        {
+            var picker = VRRig.Hero != null ? VRRig.Hero._picker : null;
+            if (picker == null)
+                return false;
+            HeldPose(h, out var pos, out var rot);
+            var upright = Quaternion.Euler(0f, rot.eulerAngles.y, 0f);
+            var ground = Vector3.zero;
+            var setDown = velocity.magnitude < SetDownSpeed && s.Tilt < SetDownTilt && SurfaceBelow(pos, out ground);
+            try
+            {
+                var root = picker._droppedPotionsRoot;
+                var before = p.transform.parent;
+                picker.ReleaseFromCarry(p, fromApron);
+                var t = p.transform;
+                if (Settings.DebugInput)
+                    Log.Msg($"belt: release {Name(p)}: parent {(before != null ? before.name : "-")} -> {(t.parent != null ? t.parent.name : "-")}, dropped root {(root != null ? Diagnostics.Path(root) : "-")}");
+                t.SetParent(root, true); // like the game's drop: the dropped-bottles root, null in this build (scene root)
+                t.SetPositionAndRotation(pos, rot);
+                if (setDown)
+                    // the game's own drop motion: the bottle floats from the hand to the spot and settles there
+                    p.BeginFlyToDrop(root, ground, upright, false, new Il2CppSystem.Nullable<float>(), new Il2CppSystem.Nullable<Il2CppDG.Tweening.Ease>());
+                else
+                    p.Hurl(velocity, Random.insideUnitSphere * 2f);
+                picker.RecordCarryRow(fromApron);
+                picker._potionsPersistence?.RecordDropped(p);
+            }
+            catch (System.Exception e)
+            {
+                Log.Warn($"belt: putting down {Name(p)} failed: {e.Message}");
+                return false;
+            }
+            Event($"{Hand(s)} {(setDown ? "set down" : "let go of")} {Name(p)} at {p.transform.position}{(fromApron ? " (apron)" : "")}");
+            VRInput.Haptic(s.Right, 0.25f, 0.03f);
+            _putDownCheck = (p, Time.unscaledTime + 4f);
+            return true;
+        }
+
+        /// <summary>Setting down: a surface at most this far below the bottle (metres), hand slower than this, bottle tilted less.</summary>
+        const float SetDownDrop = 0.3f, SetDownSpeed = 0.6f, SetDownTilt = 35f;
+        static (PotionFacade p, float until) _putDownCheck;
+
+        /// <summary>A walkable-ish surface under the bottle's pivot (other bottles don't count).</summary>
+        static bool SurfaceBelow(Vector3 pivot, out Vector3 point)
+        {
+            point = default;
+            var best = float.MaxValue;
+            foreach (var hit in Physics.RaycastAll(pivot + Vector3.up * 0.05f, Vector3.down, SetDownDrop + 0.05f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore))
+            {
+                if (hit.normal.y < 0.7f || hit.distance >= best || hit.collider.GetComponentInParent<PotionFacade>() != null)
+                    continue;
+                best = hit.distance;
+                point = hit.point;
+            }
+            return best < float.MaxValue;
+        }
+
+        /// <summary>Once the let-go bottle rests (or after a few seconds): record where it ended up.</summary>
+        static void CheckPutDown()
+        {
+            var p = _putDownCheck.p;
+            if (p == null)
+                return;
+            if (p == null || p.IsViewModel)
+            {
+                _putDownCheck = default; // gone, or picked up again
+                return;
+            }
+            if (!p.IsResting && Time.unscaledTime < _putDownCheck.until)
+                return;
+            _putDownCheck = default;
+            var picker = VRRig.Hero != null ? VRRig.Hero._picker : null;
+            picker?._potionsPersistence?.RecordDropped(p);
+            Event($"{Name(p)} came to rest at {p.transform.position} ({p.CarryState.Value}, upright {Vector3.Angle(p.transform.up, Vector3.up):F0} deg off, under {(p.transform.parent != null ? p.transform.parent.name : "-")})");
         }
 
         static SlotFacade FreeSlotNear(Vector3 center)
