@@ -12,9 +12,9 @@ namespace PotionVR.Rig
     /// sync follow where the player looks. The game's camera position (Cinemachine following the hero's eye) is the
     /// anchor the head moves around.
     ///
-    /// Main camera, in menus, and the UI camera while a menu is open: world-locked. The game's camera pose stays the
-    /// anchor and the head looks around it; the view is recentered so the player faces the game's view when a menu
-    /// opens. During gameplay the UI camera is left alone, so the HUD stays in view (head-locked).
+    /// Main camera, in menus: world-locked. The game's camera pose stays the anchor and the head looks around it.
+    /// The UI camera and the menu panels are handled by <see cref="UI.VRMenus"/>; during gameplay the UI camera is
+    /// left alone, so the HUD stays in view (head-locked).
     ///
     /// Poses are written twice per frame: in LateUpdate (gameplay next frame sees a current camera) and right before
     /// rendering with the freshest predicted pose (no jitter).
@@ -114,6 +114,7 @@ namespace PotionVR.Rig
             if (_recenterPending)
                 Recenter();
             _main.Track(InLevel ? Yaw : _main.GameRotation.eulerAngles.y + Yaw, _origin);
+            UI.VRMenus.Apply();
         }
 
         static void Recenter()

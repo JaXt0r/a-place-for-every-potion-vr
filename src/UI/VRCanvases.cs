@@ -6,8 +6,8 @@ namespace PotionVR.UI
 {
     /// <summary>
     /// Screen-space overlay canvases are drawn straight onto the desktop window and never reach the headset. This
-    /// moves them into the 3D view as a screen-space-camera plane in front of the eyes. (World-locked panels with a
-    /// laser pointer replace this for menus later; the HUD stays head-locked.)
+    /// moves them into the 3D view as a screen-space-camera plane in front of the eyes (loading screens and the like).
+    /// The game's own windows are on its UI camera instead; VRMenus world-locks those while a menu is open.
     /// </summary>
     internal static class VRCanvases
     {

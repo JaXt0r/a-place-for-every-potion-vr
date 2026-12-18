@@ -62,8 +62,17 @@ namespace PotionVR.Rig
         /// <summary>Head pose on top of the game pose: origin is the tracking-space head position that maps onto the anchor.</summary>
         public void Track(float yaw, Vector3 origin)
         {
-            var q = Quaternion.Euler(0f, yaw, 0f);
-            Write(GamePosition + q * (VRInput.HeadPosition - origin), q * VRInput.HeadRotation);
+            _yaw = yaw;
+            _origin = origin;
+            Write(ToWorld(VRInput.HeadPosition), ToWorld(VRInput.HeadRotation));
         }
+
+        float _yaw;
+        Vector3 _origin;
+
+        /// <summary>A tracking-space position in this camera's world frame (as of the last <see cref="Track"/>).</summary>
+        public Vector3 ToWorld(Vector3 trackingPos) => GamePosition + Quaternion.Euler(0f, _yaw, 0f) * (trackingPos - _origin);
+
+        public Quaternion ToWorld(Quaternion trackingRot) => Quaternion.Euler(0f, _yaw, 0f) * trackingRot;
     }
 }

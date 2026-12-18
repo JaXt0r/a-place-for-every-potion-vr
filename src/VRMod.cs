@@ -48,6 +48,8 @@ namespace PotionVR
                 if (Active)
                 {
                     VRRig.Resolve();
+                    VRMenus.Tick();
+                    VRPointer.Tick();
                     MapControls();
                     VRCanvases.Tick();
                 }
@@ -132,6 +134,7 @@ namespace PotionVR
                 }
                 VRInput.Update();
                 VRRig.Apply();
+                VRPointer.Draw();
             }
             catch (Exception e) { Log.Error($"before render: {e}"); }
         }
@@ -140,7 +143,10 @@ namespace PotionVR
         {
             var main = Settings.Mapper.LeftHanded ? VRInput.Left : VRInput.Right;
             var off = Settings.Mapper.LeftHanded ? VRInput.Right : VRInput.Left;
-            var pad = _mapper.Map(ToPad(main), ToPad(off), GameState.InGameplay && VRRig.InLevel, Time.unscaledDeltaTime);
+            var mainPad = ToPad(main);
+            if (VRPointer.Active)
+                mainPad.Trigger = 0f; // the trigger clicks with the laser pointer in menus
+            var pad = _mapper.Map(mainPad, ToPad(off), GameState.InGameplay && VRRig.InLevel, Time.unscaledDeltaTime);
             if (pad.Turn != 0f)
                 VRRig.Turn(pad.Turn);
             if (pad.Recenter)

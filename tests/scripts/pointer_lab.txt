@@ -1,0 +1,46 @@
+# Lab: pause menu and skills board with the laser pointer, HUD back to normal afterwards.
+log pointer lab test start
+head 0 1.6 0 0 0 0
+hand right 0.2 1.3 0.3 30 0 0
+wait 12
+tap right primary
+waitstate Playing 90
+wait 3
+screenshot l_hud
+tap left menu
+waitstate Paused 5
+wait 1
+uidump
+screenshot l_pause
+# point at "Resume" and click it
+hand right 0.2 1.3 0.3 -14.6 -8.75 0
+wait 0.6
+screenshot l_pause_hover
+trigger right 1
+wait 0.2
+trigger right 0
+waitstate Playing 5
+expect state=Playing
+wait 1
+uidump
+screenshot l_hud_after
+# skills board (Y)
+tap left secondary
+wait 2
+state
+uidump
+screenshot l_skills
+hand right 0.2 1.3 0.3 0 -20 0
+wait 0.5
+screenshot l_skills_point
+tap left secondary
+wait 1.5
+state
+screenshot l_after_skills
+# the pointer switched the game to mouse controls: the sticks must take over again
+stick left 0 1
+wait 1
+stick left 0 0
+wait 0.3
+state
+quit

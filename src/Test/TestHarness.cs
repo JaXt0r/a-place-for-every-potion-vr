@@ -151,6 +151,9 @@ namespace PotionVR.Test
                 case "cam":
                     CamSet(a[1], a[2], a.Length > 3 ? a[3] : "");
                     break;
+                case "uidump":
+                    UiDump();
+                    break;
                 case "cameras":
                     Diagnostics.DumpCameras();
                     break;
@@ -216,6 +219,38 @@ namespace PotionVR.Test
                 }
                 Log.Msg($"[test] cam {name} {prop} {value}");
             }
+        }
+
+        static void UiDump()
+        {
+            var sb = new System.Text.StringBuilder("[test] uidump");
+            foreach (var c in Camera.allCameras)
+                sb.Append($"\n  cam {Diagnostics.Path(c.transform)} pos={c.transform.position} rot={c.transform.eulerAngles} fov={c.fieldOfView} px={c.pixelWidth}x{c.pixelHeight} stereo={c.stereoEnabled}");
+            foreach (var c in UnityEngine.Object.FindObjectsByType<Canvas>(FindObjectsSortMode.None))
+            {
+                if (!c.isRootCanvas)
+                    continue;
+                var rt = c.GetComponent<RectTransform>();
+                sb.Append($"\n  canvas {Diagnostics.Path(c.transform)} on={c.isActiveAndEnabled} mode={c.renderMode} cam={(c.worldCamera != null ? c.worldCamera.name : "-")} layer={c.gameObject.layer} order={c.sortingOrder} pos={c.transform.position} rot={c.transform.eulerAngles} scale={c.transform.lossyScale.x:F5} size={rt.sizeDelta} sf={c.scaleFactor} plane={c.planeDistance}");
+                var gr = c.GetComponent<UnityEngine.UI.GraphicRaycaster>();
+                sb.Append(gr != null ? $" raycaster(block={gr.blockingObjects} rev={gr.ignoreReversedGraphics})" : " no-raycaster");
+            }
+            var es = UnityEngine.EventSystems.EventSystem.current;
+            if (es != null)
+            {
+                sb.Append($"\n  eventsystem {Diagnostics.Path(es.transform)} selected={(es.currentSelectedGameObject != null ? es.currentSelectedGameObject.name : "-")}");
+                var m = es.GetComponent<UnityEngine.InputSystem.UI.InputSystemUIInputModule>();
+                if (m != null)
+                    sb.Append($" module point={(m.point != null ? m.point.action?.bindings.Count.ToString() : "-")} click={(m.leftClick != null && m.leftClick.action != null ? m.leftClick.action.name : "-")} behavior={m.pointerBehavior} actions={(m.actionsAsset != null ? m.actionsAsset.name : "-")}");
+                if (m != null && m.point != null && m.point.action != null)
+                    foreach (var b in m.point.action.bindings)
+                        sb.Append($"\n    point binding {b.effectivePath}");
+                if (m != null && m.leftClick != null && m.leftClick.action != null)
+                    foreach (var b in m.leftClick.action.bindings)
+                        sb.Append($"\n    click binding {b.effectivePath}");
+            }
+            sb.Append($"\n  cursor lock={Cursor.lockState} visible={Cursor.visible} mouse={(UnityEngine.InputSystem.Mouse.current != null ? UnityEngine.InputSystem.Mouse.current.name : "-")}");
+            Log.Msg(sb.ToString());
         }
 
         static void Screenshot(string name)
