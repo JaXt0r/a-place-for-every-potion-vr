@@ -66,13 +66,18 @@ namespace PotionVR
                 XRSession.Pump();
             if (!Active)
                 return;
-            try { VRRig.Apply(); }
+            try
+            {
+                Hands.AimTracker.Tick();
+                VRRig.Apply();
+            }
             catch (Exception e) { Log.Error($"late update: {e}"); }
         }
 
         public override void OnSceneWasLoaded(int buildIndex, string sceneName)
         {
             Log.Msg($"scene loaded: {sceneName}");
+            Hands.HandView.Forget();
             VRRig.Forget();
         }
 
@@ -134,6 +139,8 @@ namespace PotionVR
                 }
                 VRInput.Update();
                 VRRig.Apply();
+                Hands.HandView.BeforeRender();
+                Hands.AimRay.Draw();
                 VRPointer.Draw();
             }
             catch (Exception e) { Log.Error($"before render: {e}"); }
@@ -147,6 +154,7 @@ namespace PotionVR
             if (VRPointer.Active)
                 mainPad.Trigger = 0f; // the trigger clicks with the laser pointer in menus
             var pad = _mapper.Map(mainPad, ToPad(off), GameState.InGameplay && VRRig.InLevel, Time.unscaledDeltaTime);
+            Hands.HandGestures.Apply(ref pad, Time.unscaledDeltaTime);
             if (pad.Turn != 0f)
                 VRRig.Turn(pad.Turn);
             if (pad.Recenter)

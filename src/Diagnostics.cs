@@ -49,7 +49,7 @@ namespace PotionVR
         static void Walk(Transform t, int depth, int maxDepth, StringBuilder sb)
         {
             sb.Append('\n').Append(' ', depth * 2 + 2).Append(t.name)
-              .Append($" lp={t.localPosition} lr={t.localEulerAngles}{(t.gameObject.activeSelf ? "" : " (off)")}");
+              .Append($" lp={t.localPosition} lr={t.localEulerAngles} wp={t.position} layer={t.gameObject.layer}{(t.gameObject.activeSelf ? "" : " (off)")}");
             if (depth >= maxDepth)
                 return;
             for (var i = 0; i < t.childCount; i++)

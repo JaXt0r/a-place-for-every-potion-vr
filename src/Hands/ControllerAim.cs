@@ -1,0 +1,113 @@
+using System.Collections.Generic;
+using System.Reflection;
+using HarmonyLib;
+using Il2CppCodeBase.Components.Hero;
+using PotionVR.Input;
+using PotionVR.Rig;
+using UnityEngine;
+
+namespace PotionVR.Hands
+{
+    /// <summary>
+    /// Aim with the main controller. The game resolves its targets (grab, shelve, pour, drop point) from the view:
+    /// while its aim sensor and potion picker run, the hero's eye and the main camera are moved onto the controller's
+    /// aim pose, and put back right after. Everything else (walking, the co-op mod's GetCameraForward calls, rendering)
+    /// keeps the head pose.
+    /// </summary>
+    internal static class ControllerAim
+    {
+        static int _depth;
+        static Transform _eye, _cam;
+        static Vector3 _eyePos, _camPos;
+        static Quaternion _eyeRot, _camRot;
+
+        /// <summary>The main controller's aim ray in the world, when it is tracked and the headset drives the hero.</summary>
+        public static bool TryGetRay(out Vector3 origin, out Quaternion rotation)
+        {
+            var hand = Settings.Mapper.LeftHanded ? VRInput.Left : VRInput.Right;
+            if (!VRMod.Active || !VRRig.DrivesHero || !hand.Tracked)
+            {
+                origin = default;
+                rotation = Quaternion.identity;
+                return false;
+            }
+            origin = VRRig.TrackingToWorld(hand.AimPosition);
+            rotation = VRRig.TrackingToWorld(hand.AimRotation);
+            return true;
+        }
+
+        internal static void Enter()
+        {
+            if (_depth++ > 0)
+                return;
+            _eye = _cam = null;
+            if (!TryGetRay(out var pos, out var rot))
+                return;
+            var look = VRRig.Look;
+            if (look != null && look._eye != null)
+            {
+                _eye = look._eye;
+                _eyePos = _eye.position;
+                _eyeRot = _eye.rotation;
+                _eye.SetPositionAndRotation(pos, rot);
+            }
+            var cam = VRRig.Camera;
+            if (cam != null)
+            {
+                _cam = cam.transform;
+                _camPos = _cam.position;
+                _camRot = _cam.rotation;
+                _cam.SetPositionAndRotation(pos, rot);
+            }
+            if (Debug && UnityEngine.Time.unscaledTime >= _nextDebug)
+            {
+                _nextDebug = UnityEngine.Time.unscaledTime + 2f;
+                var c = VRRig.Camera;
+                var r = c != null ? c.ScreenPointToRay(new Vector3(Screen.width / 2f, Screen.height / 2f)) : default;
+                var r2 = c != null ? c.ViewportPointToRay(new Vector3(0.5f, 0.5f)) : default;
+                Log.Msg($"aim debug: ray {pos} {rot * Vector3.forward} eye {(_eye != null ? _eye.forward.ToString() : "-")} cam {(_cam != null ? _cam.forward.ToString() : "-")} screenRay {r.origin} {r.direction} vpRay {r2.direction} main={(Camera.main != null ? Camera.main.name : "-")} fwd={VRRig.Hero?.GetCameraForward()}");
+            }
+        }
+
+        public static bool Debug;
+        static float _nextDebug;
+
+        internal static void Exit()
+        {
+            if (_depth == 0 || --_depth > 0)
+                return;
+            if (_eye != null)
+                _eye.SetPositionAndRotation(_eyePos, _eyeRot);
+            if (_cam != null)
+                _cam.SetPositionAndRotation(_camPos, _camRot);
+            _eye = _cam = null;
+        }
+    }
+
+    /// <summary>Every aim sensor method and the picker's per-frame and drop paths run with the controller as the view.</summary>
+    [HarmonyPatch]
+    static class ControllerAimPatch
+    {
+        static IEnumerable<MethodBase> TargetMethods()
+        {
+            // Only methods without by-ref Il2Cpp parameters can be patched (Il2CppInterop trampolines break on those);
+            // the sensor's Update resolves everything per frame through its TryResolve* helpers.
+            yield return AccessTools.Method(typeof(HeroAimSensor), nameof(HeroAimSensor.Update));
+            yield return AccessTools.Method(typeof(HeroAimSensor), nameof(HeroAimSensor.ClampReleasePoint));
+            foreach (var name in new[] { "Update", "Interact", "TryDrop", "ConfirmAtAim", "TryGrab", "TryPlaceInSlot", "TryPourIntoVat", "TryDrawFromVat", "PourRaisedIntoShelvedPotion", "TryHangToPour", "PetCat", "StepVatLink" })
+            {
+                var m = AccessTools.Method(typeof(HeroPotionPicker), name);
+                if (m != null)
+                    yield return m;
+            }
+        }
+
+        static void Prefix() => ControllerAim.Enter();
+
+        static System.Exception Finalizer(System.Exception __exception)
+        {
+            ControllerAim.Exit();
+            return __exception;
+        }
+    }
+}

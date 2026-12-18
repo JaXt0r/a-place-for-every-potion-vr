@@ -1,0 +1,64 @@
+# Tier 2: controller aim, bottles in the off hand, tilt to raise/lower, throw, haptics.
+# Continues the save and changes it (grab, throw): back the save up first.
+log tier2 test start
+head 0 1.6 0 0 0 0
+wait 12
+tap right primary
+waitstate Playing 90
+wait 3
+expect inlevel=true
+haptic right
+haptic left
+# hands in view
+hand left -0.2 1.3 0.35 -10 0 0
+hand right 0.2 1.3 0.3 20 0 0
+head 0 1.6 0 25 0 0
+wait 1
+screenshot t2_hands
+# controller aim: walk to the potion pile, aim the hand (not the head) down at it, grab with the trigger
+head 0 1.6 0 0 0 0
+stick left 0 1
+wait 0.9
+stick left 0 0
+wait 0.5
+head 0 1.6 0 -20 0 0
+hand right 0 1.6 0 45 0 0
+wait 0.5
+log aim with the hand while the head looks up
+state
+expect aim=GrabbablePotion
+expect held=2
+screenshot t2_aim
+tap right trigger 0.3
+wait 1.5
+log grabbed
+state
+expect held=3
+# tilt: lifts the selected bottle (no pour target here), straightening lowers it
+hand left -0.2 1.3 0.35 -10 0 120
+wait 0.8
+log tilted
+state
+expect raised=true
+screenshot t2_tilted
+hand left -0.2 1.3 0.35 -10 0 0
+wait 0.8
+log untilted
+state
+expect raised=false
+# throw: grip, swing forward fast, release
+grip left 1
+hand left -0.2 1.3 0.1 -10 0 0
+wait 0.3
+swing left 0 0.2 0.6 0.2 release
+wait 1.5
+log thrown
+state
+expect thrown=true
+# slow release: nothing
+grip left 1
+wait 0.3
+grip left 0
+wait 0.5
+state
+quit

@@ -57,9 +57,34 @@ namespace PotionVR.Test
             Log.Msg($"[test] running {path} ({Lines.Count} commands), output in {_dir}");
         }
 
+        // swing: move a simulated hand linearly over time (throws need real hand speed)
+        static bool _swingRight, _swingRelease;
+        static Vector3 _swingFrom, _swingTo;
+        static float _swingStart, _swingEnd;
+
+        static void TickSwing()
+        {
+            if (_swingEnd <= 0f)
+                return;
+            var t = Mathf.Clamp01((Time.unscaledTime - _swingStart) / Mathf.Max(_swingEnd - _swingStart, 1e-3f));
+            var p = Vector3.Lerp(_swingFrom, _swingTo, t);
+            Hand(_swingRight ? "right" : "left", (ref HandState h) =>
+            {
+                h.Position = h.AimPosition = p;
+                if (_swingRelease && t >= 0.85f)
+                    h.Grip = 0f;
+            });
+            if (t >= 1f)
+                _swingEnd = 0f;
+        }
+
         public static void Tick()
         {
             if (!Running)
+                return;
+            TickSwing();
+            TickWalk();
+            if (_walking)
                 return;
 
             if (_waitState.HasValue)
@@ -87,14 +112,14 @@ namespace PotionVR.Test
                 a();
             }
 
-            while (Lines.Count > 0 && Time.unscaledTime >= _waitUntil && !_waitState.HasValue)
+            while (Lines.Count > 0 && Time.unscaledTime >= _waitUntil && !_waitState.HasValue && !_walking)
             {
                 var line = Lines.Dequeue();
                 try { Run(line); }
                 catch (Exception e) { Fail($"'{line}': {e.Message}"); }
             }
 
-            if (Lines.Count == 0 && Time.unscaledTime >= _waitUntil && !_waitState.HasValue && _afterWait == null)
+            if (Lines.Count == 0 && Time.unscaledTime >= _waitUntil && !_waitState.HasValue && _afterWait == null && !_walking)
             {
                 Log.Msg($"[test] finished, {_failures} failure(s)");
                 Running = false;
@@ -154,6 +179,55 @@ namespace PotionVR.Test
                 case "uidump":
                     UiDump();
                     break;
+                case "swing":
+                {
+                    // swing <hand> <dx> <dy> <dz> <seconds> [release]
+                    _swingRight = a[1] == "right";
+                    _swingFrom = (_swingRight ? VRInput.SimRight : VRInput.SimLeft).Position;
+                    _swingTo = _swingFrom + V(a, 2);
+                    _swingStart = Time.unscaledTime;
+                    _swingEnd = _swingStart + F(a[5]);
+                    _swingRelease = a.Length > 6 && a[6] == "release";
+                    _waitUntil = _swingEnd + 0.05f;
+                    break;
+                }
+                case "haptic":
+                {
+                    // haptic <left|right>: real OpenXR haptic on the runtime's controller (not the simulated input)
+                    var id = PotionVR.XR.XRDevices.Hand(a[1] == "right");
+                    PotionVR.XR.XRDevices.Haptic(id, 0.5f, 0.1f);
+                    Log.Msg($"[test] haptic sent to {a[1]} device {id}");
+                    break;
+                }
+                case "aimat":
+                    AimAt(a[1], a.Length > 2 ? int.Parse(a[2]) : 0);
+                    break;
+                case "walkto":
+                    WalkTo(a[1], int.Parse(a[2]), F(a[3]), a.Length > 4 ? F(a[4]) : 15f);
+                    break;
+                case "raycast":
+                {
+                    if (!PotionVR.Hands.ControllerAim.TryGetRay(out var o, out var r)) { Log.Msg("[test] raycast: no ray"); break; }
+                    var hits = Physics.RaycastAll(o, r * Vector3.forward, 6f, ~0, QueryTriggerInteraction.Collide);
+                    var sb = new System.Text.StringBuilder($"[test] raycast from {o} dir {r * Vector3.forward}:");
+                    var list = new System.Collections.Generic.List<RaycastHit>();
+                    foreach (var h in hits) list.Add(h);
+                    list.Sort((x, y) => x.distance.CompareTo(y.distance));
+                    foreach (var h in list)
+                        sb.Append($"\n  {h.distance:F2} m {Diagnostics.Path(h.collider.transform)} layer={h.collider.gameObject.layer} trigger={h.collider.isTrigger}");
+                    Log.Msg(sb.ToString());
+                    break;
+                }
+                case "aimdebug":
+                    PotionVR.Hands.ControllerAim.Debug = a[1] == "1";
+                    break;
+                case "tree":
+                {
+                    var go = GameObject.Find(a[1]);
+                    if (go == null) Log.Msg($"[test] tree: {a[1]} not found");
+                    else Diagnostics.DumpTree(go.transform, a.Length > 2 ? int.Parse(a[2]) : 4);
+                    break;
+                }
                 case "cameras":
                     Diagnostics.DumpCameras();
                     break;
@@ -253,6 +327,106 @@ namespace PotionVR.Test
             Log.Msg(sb.ToString());
         }
 
+        /// <summary>
+        /// aimat slot|potion [n]: point the right hand (from the head) and the head at the n-th nearest slot holding a
+        /// potion, or the n-th nearest loose potion, and log it.
+        /// </summary>
+        static bool FindTarget(string kind, int n, out Vector3 point, out string name, out float distance)
+        {
+            point = default; name = null; distance = 0f;
+            var hero = VRRig.Hero;
+            if (hero == null) { Fail($"{kind}: no hero"); return false; }
+            var eye = VRRig.Camera != null ? VRRig.Camera.transform.position : hero.transform.position;
+            var feet = hero.transform.position.y;
+            var targets = new System.Collections.Generic.List<(float d, Vector3 p, string name)>();
+            if (kind.StartsWith("slot"))
+            {
+                foreach (var slot in UnityEngine.Object.FindObjectsByType<Il2CppCodeBase.Components.Slots.SlotFacade>(FindObjectsSortMode.None))
+                {
+                    var p = slot.transform.position;
+                    if (kind == "slotlow" && (p.y < feet + 0.4f || p.y > feet + 2.2f))
+                        continue;
+                    targets.Add(((p - eye).magnitude, p, Diagnostics.Path(slot.transform)));
+                }
+            }
+            else if (kind == "vat")
+            {
+                foreach (var vat in UnityEngine.Object.FindObjectsByType<Il2CppCodeBase.Components.Vats.VatFacade>(FindObjectsSortMode.None))
+                {
+                    var p = vat.transform.position + Vector3.up * 0.5f;
+                    targets.Add(((p - eye).magnitude, p, Diagnostics.Path(vat.transform)));
+                }
+            }
+            else
+            {
+                foreach (var potion in UnityEngine.Object.FindObjectsByType<Il2CppCodeBase.Components.Potions.PotionFacade>(FindObjectsSortMode.None))
+                {
+                    if (potion.transform.IsChildOf(hero.transform))
+                        continue;
+                    var p = potion.transform.position + Vector3.up * 0.06f;
+                    if (kind == "shelved" && potion.transform.parent != null && !Diagnostics.Path(potion.transform).Contains("Slot"))
+                        continue;
+                    targets.Add(((p - eye).magnitude, p, Diagnostics.Path(potion.transform)));
+                }
+            }
+            targets.Sort((x, y) => x.d.CompareTo(y.d));
+            if (n >= targets.Count) { Fail($"{kind}: only {targets.Count} found"); return false; }
+            (distance, point, name) = targets[n];
+            return true;
+        }
+
+        /// <summary>
+        /// aimat slot|slotlow|potion|shelved [n]: point the right hand (from the head) and the head at the n-th nearest
+        /// slot (slotlow: within reach height), loose potion, or potion on a shelf.
+        /// </summary>
+        static void AimAt(string kind, int n)
+        {
+            if (!FindTarget(kind, n, out var p, out var name, out var d))
+                return;
+            var eye = VRRig.Camera.transform.position;
+            var dirTracking = Quaternion.Inverse(VRRig.TrackingToWorldRotation) * (p - eye).normalized;
+            var rot = Quaternion.LookRotation(dirTracking, Vector3.up);
+            VRInput.SimHeadRotation = rot;
+            VRInput.SimRight.Tracked = true;
+            VRInput.SimRight.Position = VRInput.SimRight.AimPosition = VRInput.SimHeadPosition;
+            VRInput.SimRight.Rotation = VRInput.SimRight.AimRotation = rot;
+            Log.Msg($"[test] aimat {kind} #{n}: {name} at {p} ({d:F2} m)");
+        }
+
+        // walkto <kind> <n> <stop distance> [timeout]: face the target and walk until close enough (flat distance)
+        static Vector3 _walkTarget;
+        static float _walkStop, _walkUntil;
+        static bool _walking;
+
+        static void WalkTo(string kind, int n, float stop, float timeout)
+        {
+            if (!FindTarget(kind, n, out _walkTarget, out var name, out var d))
+                return;
+            _walkStop = stop;
+            _walkUntil = Time.unscaledTime + timeout;
+            _walking = true;
+            Log.Msg($"[test] walkto {kind} #{n}: {name} at {_walkTarget} ({d:F2} m)");
+        }
+
+        static void TickWalk()
+        {
+            if (!_walking)
+                return;
+            var hero = VRRig.Hero;
+            var flat = hero != null ? _walkTarget - hero.transform.position : Vector3.zero;
+            flat.y = 0f;
+            if (hero == null || flat.magnitude <= _walkStop || Time.unscaledTime > _walkUntil)
+            {
+                _walking = false;
+                VRInput.SimLeft.Stick = Vector2.zero;
+                Log.Msg($"[test] walkto done, {flat.magnitude:F2} m left");
+                return;
+            }
+            var yawWorld = Mathf.Atan2(flat.x, flat.z) * Mathf.Rad2Deg;
+            VRInput.SimHeadRotation = Quaternion.Euler(0f, yawWorld - VRRig.TrackingToWorldRotation.eulerAngles.y, 0f);
+            VRInput.SimLeft.Stick = new Vector2(0f, flat.magnitude > _walkStop + 1f ? 1f : 0.4f);
+        }
+
         static void Screenshot(string name)
         {
             var desktop = Path.Combine(_dir, name + "_desktop.png");
@@ -292,7 +466,10 @@ namespace PotionVR.Test
                     $" cam={(cam != null ? $"{cam.transform.position} {cam.transform.eulerAngles}" : "-")}" +
                     $" hero={(hero != null ? hero.transform.position.ToString() : "-")}" +
                     $" look={(look != null ? $"yaw {look._yaw:F1} pitch {look._pitch:F1}" : "-")} rigYaw={VRRig.Yaw:F1}" +
-                    (hero != null ? $" heroRot={hero.transform.eulerAngles} camFwd={hero.GetCameraForward()} eye={(look._eye != null ? look._eye.eulerAngles.ToString() : "-")} moveDir={hero._mover.CalculateMoveDirection()}" : ""));
+                    (hero != null ? $" heroRot={hero.transform.eulerAngles} camFwd={hero.GetCameraForward()} eye={(look._eye != null ? look._eye.eulerAngles.ToString() : "-")} moveDir={hero._mover.CalculateMoveDirection()}" : "") +
+                    $" held={PotionVR.Hands.AimTracker.Held} raised={PotionVR.Hands.AimTracker.Raised} pour={PotionVR.Hands.AimTracker.PourMode}" +
+                    $" tilt={PotionVR.Hands.HandGestures.TiltDegrees:F0} vel={PotionVR.Hands.HandGestures.Velocity.magnitude:F1} thrown={PotionVR.Hands.HandGestures.LastThrow}" +
+                    $" aim={PotionVR.Hands.AimTracker.Target}/{PotionVR.Hands.AimTracker.Confirm} on {PotionVR.Hands.AimTracker.Focused}");
         }
 
         static void Expect(string expression)
@@ -304,6 +481,10 @@ namespace PotionVR.Test
                 "xr" => XRSession.Current.ToString(),
                 "inlevel" => VRRig.InLevel.ToString().ToLowerInvariant(),
                 "gamepad" => VirtualGamepad.Exists.ToString().ToLowerInvariant(),
+                "aim" => PotionVR.Hands.AimTracker.Target.ToString(),
+                "raised" => (PotionVR.Hands.AimTracker.Raised != "-").ToString().ToLowerInvariant(),
+                "held" => PotionVR.Hands.AimTracker.Held.ToString(),
+                "thrown" => (PotionVR.Hands.HandGestures.LastThrow != "-").ToString().ToLowerInvariant(),
                 _ => "?",
             };
             if (string.Equals(actual, kv[1], StringComparison.OrdinalIgnoreCase))

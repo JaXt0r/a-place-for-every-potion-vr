@@ -113,7 +113,10 @@ namespace PotionVR.UI
             var rotation = ui.ToWorld(hand.AimRotation);
             cam.transform.SetPositionAndRotation(ui.ToWorld(hand.AimPosition), rotation);
 
+            var wasDown = _down;
             _down = _down ? hand.Trigger > 0.35f : hand.Trigger > 0.6f;
+            if (_down && !wasDown)
+                VRInput.Haptic(!Settings.Mapper.LeftHanded, 0.3f, 0.03f); // click
 
             // The game switches between gamepad and mouse controls on the last device used; moving the mouse a
             // fraction of a pixel whenever the controller turns counts as using it, so pointing takes over from

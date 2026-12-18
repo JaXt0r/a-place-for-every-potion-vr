@@ -12,6 +12,7 @@
 
   <ItemGroup>
     <Compile Include="../../src/Input/ControlMapper.cs" Link="Linked/ControlMapper.cs" />
+    <Compile Include="../../src/Input/Gestures.cs" Link="Linked/Gestures.cs" />
   </ItemGroup>
 
   <ItemGroup>
