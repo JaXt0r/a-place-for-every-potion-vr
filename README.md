@@ -1,5 +1,7 @@
 # A Place for Every Potion VR
 
+![A Place for Every Potion in VR: a glowing bottle held in the hand, with the belt and shelves around it](docs/scrreenshot.jpg)
+
 A VR mod for **A Place for Every Potion** (Steam app 5189500). It runs the game in a PC VR headset through OpenXR,
 using [MelonLoader](https://github.com/LavaGang/MelonLoader).
 
