@@ -1,0 +1,64 @@
+# Belt in the world: duck and grab a bottle from the floor with the hand, shelve it into a free slot, throw one.
+# Changes the save: back it up first and restore afterwards.
+head 0 1.6 0 0 0 0
+wait 12
+tap right primary
+waitstate Playing 90
+wait 3
+hand left -0.25 1.0 0.3 0 0 0
+hand right 0.25 1.0 0.3 0 0 0
+expect held=2
+# walk up to the nearest bottle lying on the floor
+walkto potion 0 0.5 20
+wait 0.5
+# duck: main stick held down
+stick right 0 -1
+wait 0.5
+aimdebug 1
+belt
+head 0 1.6 0 60 0 0
+handat right potion 0
+wait 0.3
+screenshot duck_reach
+grip right 1
+wait 1.5
+belt
+expect held=3
+expect righthand=full
+screenshot duck_grabbed
+stick right 0 0
+wait 0.5
+belt
+hand right 0.2 1.2 0.35 -10 0 0
+head 0 1.6 0 20 0 0
+wait 0.3
+screenshot duck_standing
+# shelve the grabbed bottle into the nearest free slot
+walkto freeslot 0 0.7 20
+wait 0.5
+aimat freeslot 0
+handat right freeslot 0
+wait 0.5
+grip right 0
+wait 1.5
+belt
+mech 0
+expect held=2
+expect righthand=empty
+screenshot shelved
+# throw: take belt bottle 0 with the right hand and swing it forward
+head 0 1.6 0 0 0 0
+hand right 0.25 1.0 0.3 0 0 0
+# let the belt swing back in front of the body first
+wait 2
+handbelt right 0
+wait 0.2
+grip right 1
+wait 0.3
+expect righthand=full
+swing right 0 0.3 0.6 0.2 release
+wait 1.5
+belt
+expect held=1
+expect thrown=true
+quit

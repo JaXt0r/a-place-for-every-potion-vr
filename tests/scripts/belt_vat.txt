@@ -1,0 +1,33 @@
+# Belt: hold a bottle in the right hand and tilt it towards a vat to pour. Changes the save.
+head 0 1.6 0 0 0 0
+wait 12
+tap right primary
+waitstate Playing 90
+wait 3
+aimdebug 1
+hand left -0.25 1.0 0.3 0 0 0
+hand right 0.25 1.0 0.3 0 0 0
+wait 2
+handbelt right 0
+grip right 1
+wait 0.3
+expect righthand=full
+mech 0
+walkto uid15000013 0 1.5 30
+wait 0.5
+aimat uid15000013
+wait 0.8
+liquid 15000013
+screenshot vat_aim
+tilt right 120
+wait 3
+screenshot vat_tilt
+liquid 15000013
+liquid 5400007
+# straighten: the bottle is lowered again
+aimat uid15000013
+wait 1
+mech 0
+expect raised=false
+expect righthand=full
+quit

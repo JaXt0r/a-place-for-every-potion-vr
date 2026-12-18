@@ -13,6 +13,8 @@
   <ItemGroup>
     <Compile Include="../../src/Input/ControlMapper.cs" Link="Linked/ControlMapper.cs" />
     <Compile Include="../../src/Input/Gestures.cs" Link="Linked/Gestures.cs" />
+    <Compile Include="../../src/Input/Belt.cs" Link="Linked/Belt.cs" />
+    <Compile Include="../../src/Input/Duck.cs" Link="Linked/Duck.cs" />
   </ItemGroup>
 
   <ItemGroup>

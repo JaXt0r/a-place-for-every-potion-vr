@@ -53,8 +53,15 @@ namespace PotionVR.Rig
         public static Quaternion TrackingToWorldRotation =>
             Quaternion.Euler(0f, InLevel ? Yaw : (_main?.GameRotation.eulerAngles.y ?? 0f) + Yaw, 0f);
 
+        /// <summary>The virtual duck lowers view, hands and belt by this much (metres), see <see cref="PotionVR.Input.Duck"/>.</summary>
+        public static float DuckOffset;
+
         public static Vector3 TrackingToWorld(Vector3 trackingPos) =>
-            (_main?.GamePosition ?? Vector3.zero) + TrackingToWorldRotation * (trackingPos - _origin);
+            (_main?.GamePosition ?? Vector3.zero) + TrackingToWorldRotation * (trackingPos - _origin) + Vector3.down * DuckOffset;
+
+        /// <summary>Inverse of <see cref="TrackingToWorld(Vector3)"/> (tests: put a simulated hand on a world point).</summary>
+        public static Vector3 WorldToTracking(Vector3 world) =>
+            Quaternion.Inverse(TrackingToWorldRotation) * (world + Vector3.up * DuckOffset - (_main?.GamePosition ?? Vector3.zero)) + _origin;
 
         public static Quaternion TrackingToWorld(Quaternion trackingRot) => TrackingToWorldRotation * trackingRot;
 

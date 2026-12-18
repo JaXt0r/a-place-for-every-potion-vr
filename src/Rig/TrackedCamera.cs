@@ -71,7 +71,7 @@ namespace PotionVR.Rig
         Vector3 _origin;
 
         /// <summary>A tracking-space position in this camera's world frame (as of the last <see cref="Track"/>).</summary>
-        public Vector3 ToWorld(Vector3 trackingPos) => GamePosition + Quaternion.Euler(0f, _yaw, 0f) * (trackingPos - _origin);
+        public Vector3 ToWorld(Vector3 trackingPos) => GamePosition + Quaternion.Euler(0f, _yaw, 0f) * (trackingPos - _origin) + Vector3.down * VRRig.DuckOffset;
 
         public Quaternion ToWorld(Quaternion trackingRot) => Quaternion.Euler(0f, _yaw, 0f) * trackingRot;
     }

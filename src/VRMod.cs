@@ -24,6 +24,7 @@ namespace PotionVR
 
         bool _started;
         ControlMapper _mapper;
+        static readonly Duck _duck = new();
 
         public override void OnInitializeMelon()
         {
@@ -78,6 +79,9 @@ namespace PotionVR
         {
             Log.Msg($"scene loaded: {sceneName}");
             Hands.HandView.Forget();
+            Hands.PotionBelt.Forget();
+            _duck.Reset();
+            VRRig.DuckOffset = 0f;
             VRRig.Forget();
         }
 
@@ -140,6 +144,7 @@ namespace PotionVR
                 VRInput.Update();
                 VRRig.Apply();
                 Hands.HandView.BeforeRender();
+                Hands.PotionBelt.BeforeRender();
                 Hands.AimRay.Draw();
                 VRPointer.Draw();
             }
@@ -153,7 +158,17 @@ namespace PotionVR
             var mainPad = ToPad(main);
             if (VRPointer.Active)
                 mainPad.Trigger = 0f; // the trigger clicks with the laser pointer in menus
-            var pad = _mapper.Map(mainPad, ToPad(off), GameState.InGameplay && VRRig.InLevel, Time.unscaledDeltaTime);
+            // Belt mode: main stick down (held) ducks; the stick's bottle selection stays as a fallback upwards.
+            var gameplay = GameState.InGameplay && VRRig.InLevel;
+            var duckable = gameplay && VRRig.DrivesHero && Hands.PotionBelt.Enabled;
+            _duck.Height = Settings.DuckHeight;
+            VRRig.DuckOffset = _duck.Update(mainPad.StickY, duckable, Time.unscaledDeltaTime);
+            if (duckable && mainPad.StickY < 0f)
+                mainPad.StickY = 0f;
+            if (gameplay && Hands.PotionBelt.Enabled)
+                mainPad.Grip = 0f; // belt: the grips hold bottles; raising is the tilt's job
+            var pad = _mapper.Map(mainPad, ToPad(off), gameplay, Time.unscaledDeltaTime);
+            Hands.PotionBelt.Tick(ref pad, Time.unscaledDeltaTime);
             Hands.HandGestures.Apply(ref pad, Time.unscaledDeltaTime);
             if (pad.Turn != 0f)
                 VRRig.Turn(pad.Turn);

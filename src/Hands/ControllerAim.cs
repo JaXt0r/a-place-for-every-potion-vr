@@ -21,10 +21,32 @@ namespace PotionVR.Hands
         static Vector3 _eyePos, _camPos;
         static Quaternion _eyeRot, _camRot;
 
-        /// <summary>The main controller's aim ray in the world, when it is tracked and the headset drives the hero.</summary>
+        /// <summary>A world-space ray that replaces the controller (the belt aims at a bottle to grab or a slot to fill).</summary>
+        public static bool Override;
+        static Vector3 _overridePos;
+        static Quaternion _overrideRot;
+
+        /// <summary>Aim from this hand instead of the main one (the hand tilting a bottle); null: the main hand.</summary>
+        public static bool? AimHandRight;
+
+        public static void SetOverride(Vector3 origin, Quaternion rotation)
+        {
+            Override = true;
+            _overridePos = origin;
+            _overrideRot = rotation;
+        }
+
+        /// <summary>The aim ray in the world: the override, else the aiming controller, when the headset drives the hero.</summary>
         public static bool TryGetRay(out Vector3 origin, out Quaternion rotation)
         {
-            var hand = Settings.Mapper.LeftHanded ? VRInput.Left : VRInput.Right;
+            if (Override && VRMod.Active && VRRig.DrivesHero)
+            {
+                origin = _overridePos;
+                rotation = _overrideRot;
+                return true;
+            }
+            var right = AimHandRight ?? !Settings.Mapper.LeftHanded;
+            var hand = right ? VRInput.Right : VRInput.Left;
             if (!VRMod.Active || !VRRig.DrivesHero || !hand.Tracked)
             {
                 origin = default;

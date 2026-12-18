@@ -43,7 +43,7 @@ namespace PotionVR.Hands
             return true;
         }
 
-        static bool Resolve()
+        internal static bool Resolve()
         {
             if (_hand != null && _rig != null)
                 return true;
@@ -66,6 +66,8 @@ namespace PotionVR.Hands
         {
             if (_moved)
                 Restore(); // a second render in the same frame: start from the game's pose
+            if (PotionBelt.Enabled)
+                return; // the belt draws the bottles
             if (!TryGetGrip(out var pos, out var rot) || !Resolve())
                 return;
 

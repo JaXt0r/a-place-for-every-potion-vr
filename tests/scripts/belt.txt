@@ -1,0 +1,50 @@
+# Potion belt: take bottles with both hands, pour one into the other, put them back. Changes the save.
+head 0 1.6 0 0 0 0
+wait 12
+tap right primary
+waitstate Playing 90
+wait 3
+mech 0
+hand left -0.25 1.0 0.3 0 0 0
+hand right 0.25 1.0 0.3 0 0 0
+wait 1
+belt
+screenshot belt_idle
+head 0 1.6 0 50 0 0
+wait 0.5
+screenshot belt_lookdown
+# left hand takes belt bottle 1, right hand belt bottle 0
+handbelt left 1
+wait 0.3
+grip left 1
+wait 0.3
+handbelt right 0
+wait 0.3
+grip right 1
+wait 0.3
+belt
+expect lefthand=full
+expect righthand=full
+hand left -0.12 1.2 0.35 -10 0 0
+hand right 0.12 1.25 0.35 -10 0 0
+head 0 1.6 0 35 0 0
+wait 0.5
+screenshot belt_inhands
+# pour the right hand's bottle into the left hand's
+pourover right
+wait 3
+belt
+mech 0
+screenshot belt_pour
+hand right 0.12 1.25 0.35 -10 0 0
+wait 1.5
+mech 0
+# both back on the belt
+grip left 0
+grip right 0
+wait 0.5
+belt
+expect lefthand=empty
+expect righthand=empty
+screenshot belt_back
+quit

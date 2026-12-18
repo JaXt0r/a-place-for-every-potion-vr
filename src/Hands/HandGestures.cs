@@ -63,24 +63,23 @@ namespace PotionVR.Hands
             var active = VRRig.DrivesHero && GameState.InGameplay && off.Tracked;
             UpdateVelocity(off, active, dt);
 
-            if (active)
+            if (active && PotionBelt.Active)
+                BeltTilt(dt);
+            else if (active)
             {
                 // Tilt: angle between the bottles' up (the grip's up, see HandView) and world up.
                 TiltDegrees = Vector3.Angle(off.Rotation * Vector3.up, Vector3.up);
                 var raised = AimTracker.Data != null && AimTracker.Data.RaisedPotion.Value != null;
-                var press = Tilt.Update(TiltDegrees, AimTracker.PourMode == ePourMode.Raise, raised, IsPourTarget(), dt);
-                if (press == TiltPress.Confirm)
-                    Confirm.Request();
-                else if (press == TiltPress.Interact)
-                    Interact.Request();
-                if (press != TiltPress.None && Debug)
-                    Log.Msg($"tilt: {press} (tilt {TiltDegrees:F0}, mode {AimTracker.PourMode}, raised {raised}, aim {AimTracker.Target})");
+                Press(Tilt.Update(TiltDegrees, AimTracker.PourMode == ePourMode.Raise, raised, IsPourTarget(), dt), raised);
 
                 if (Flick.Update(off.Grip, _velocity.magnitude, dt))
                     StartThrow();
             }
             else
+            {
                 Flick.Update(0f, 0f, dt);
+                ControllerAim.AimHandRight = null;
+            }
 
             if (Confirm.Tick())
                 pad.RightTrigger = 1f;
@@ -96,6 +95,80 @@ namespace PotionVR.Hands
 
             if (_throwing != null && Time.unscaledTime > _throwUntil)
                 _throwing = null; // the drop did not happen (nothing selected, no room)
+        }
+
+        static void Press(TiltPress press, bool raised)
+        {
+            if (press == TiltPress.Confirm)
+                Confirm.Request();
+            else if (press == TiltPress.Interact)
+                Interact.Request();
+            if (press != TiltPress.None && Debug)
+                Log.Msg($"tilt: {press} (tilt {TiltDegrees:F0}, mode {AimTracker.PourMode}, raised {raised}, aim {AimTracker.Target})");
+        }
+
+        static bool _handPoured, _tiltRaised;
+        static PotionFacade _tiltPotion;
+
+        /// <summary>
+        /// Belt mode: the hand holding a bottle tilts it. Over the other hand's bottle it pours into that one (the game's
+        /// hand-slot pour, once the source is raised); otherwise the usual tilt pour, aimed from the tilting hand.
+        /// </summary>
+        static void BeltTilt(float dt)
+        {
+            Flick.Update(0f, 0f, dt); // belt throws happen on release (PotionBelt)
+            if (!PotionBelt.TryGetTilting(out var right, out var tilt, out var potion, out var over))
+            {
+                TiltDegrees = 0f;
+                Tilt.Update(0f, false, false, false, dt);
+                ControllerAim.AimHandRight = null;
+                _handPoured = false;
+                return;
+            }
+            TiltDegrees = tilt;
+            ControllerAim.AimHandRight = tilt >= 45f ? right : null;
+            var d = AimTracker.Data;
+            var raisedPotion = d != null ? d.RaisedPotion.Value : null;
+            var raised = raisedPotion != null;
+            var raiseMode = AimTracker.PourMode == ePourMode.Raise;
+            var press = Tilt.Update(tilt, raiseMode, raised, IsPourTarget() && over == null, dt);
+            if (press == TiltPress.Confirm && !Tilt.Tilted)
+                press = TiltPress.None; // straightening: lowered directly below (a press would toggle it back up)
+            Press(press, raised);
+
+            if (Tilt.Tilted)
+                _tiltPotion = potion;
+            else if (_tiltPotion != null)
+            {
+                // Straightened: a bottle this tilt raised (or poured from) goes down again, so Interact grabs again.
+                if (raisedPotion != null && raisedPotion == _tiltPotion && (_handPoured || _tiltRaised))
+                    PotionBelt.Lower();
+                _tiltPotion = null;
+                _tiltRaised = false;
+            }
+            if (Tilt.Tilted && raisedPotion == potion)
+                _tiltRaised = true;
+            if (!Tilt.Tilted)
+                _handPoured = false;
+            else if (over != null && !_handPoured)
+            {
+                if (raisedPotion == potion)
+                {
+                    _handPoured = true;
+                    PotionBelt.PourIntoOtherHand(potion, over, right);
+                }
+                else if (!raised && !raiseMode)
+                    PotionBelt.RaiseForPour(potion); // Direct mode: the tilt does not raise
+            }
+        }
+
+        /// <summary>Throw this held bottle with this velocity (belt release): the game's Drop, then a hurl.</summary>
+        public static void Throw(PotionFacade potion, Vector3 velocity)
+        {
+            _throwing = potion;
+            _throwVelocity = velocity;
+            _throwUntil = Time.unscaledTime + 0.5f;
+            Drop.Request();
         }
 
         /// <summary>Interact now pours: the aim is on a pour target (a shelved bottle counts only while raised).</summary>

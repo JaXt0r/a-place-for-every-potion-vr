@@ -9,8 +9,8 @@ namespace PotionVR
     {
         static MelonPreferences_Category _cat;
         static MelonPreferences_Entry<bool> _enabled, _snapTurn, _leftHanded;
-        static MelonPreferences_Entry<float> _snapDegrees, _smoothSpeed, _uiDistance;
-        static MelonPreferences_Entry<string> _runtime, _testScript;
+        static MelonPreferences_Entry<float> _snapDegrees, _smoothSpeed, _uiDistance, _duckHeight;
+        static MelonPreferences_Entry<string> _runtime, _testScript, _handMode;
 
         public static bool Enabled => _enabled.Value && !HasFlag("--no-vr");
         /// <summary>"default": the system's OpenXR runtime. "mock": Unity's mock runtime (no headset needed).</summary>
@@ -18,7 +18,12 @@ namespace PotionVR
         /// <summary>Path of a test script to run (see TestHarness).</summary>
         public static string TestScript => Arg("--vr-test") ?? (string.IsNullOrWhiteSpace(_testScript.Value) ? null : _testScript.Value);
         public static float UiDistance => _uiDistance.Value;
+        /// <summary>"belt": bottles at the waist, taken out with either hand. "row": the game's bottle row in the off hand.</summary>
+        public static string HandMode => (HandModeOverride ?? Arg("--vr-hands") ?? _handMode.Value ?? "belt").Trim().ToLowerInvariant();
+        /// <summary>Test scripts switch the hand mode for one run (not saved).</summary>
+        public static string HandModeOverride;
         public static readonly MapperSettings Mapper = new();
+        public static float DuckHeight => _duckHeight.Value;
 
         public static void Init()
         {
@@ -31,6 +36,8 @@ namespace PotionVR
             _smoothSpeed = _cat.CreateEntry("SmoothTurnDegreesPerSecond", 120f);
             _leftHanded = _cat.CreateEntry("LeftHanded", false, description: "Swap the controller roles");
             _uiDistance = _cat.CreateEntry("UiDistance", 1.0f, description: "Distance of menus and HUD in meters");
+            _duckHeight = _cat.CreateEntry("DuckHeight", 0.7f, description: "How far the view goes down while ducking (main stick held down), in meters");
+            _handMode = _cat.CreateEntry("HandMode", "belt", description: "belt: bottles hang at the waist, take them out with either hand. row: the game's bottle row follows the off hand");
             Apply();
             _cat.SaveToFile(false);
         }

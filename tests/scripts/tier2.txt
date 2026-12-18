@@ -1,5 +1,7 @@
 # Tier 2: controller aim, bottles in the off hand, tilt to raise/lower, throw, haptics.
 # Continues the save and changes it (grab, throw): back the save up first.
+# the off-hand row mode (the belt has its own tests: belt, belt_world)
+handmode row
 log tier2 test start
 head 0 1.6 0 0 0 0
 wait 12

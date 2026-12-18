@@ -191,6 +191,61 @@ namespace PotionVR.Test
                     _waitUntil = _swingEnd + 0.05f;
                     break;
                 }
+                case "tilt":
+                    // tilt <left|right> <degrees>: roll the hand about its aim direction (bottle mouth sideways)
+                    Hand(a[1], (ref HandState h) => { h.Rotation = h.AimRotation = h.AimRotation * Quaternion.Euler(0f, 0f, F(a[2])); });
+                    break;
+                case "handmode":
+                    // handmode belt|row: switch the hand mode for this run (not saved)
+                    Settings.HandModeOverride = a[1];
+                    Log.Msg($"[test] hand mode {Settings.HandMode}");
+                    break;
+                case "belt":
+                {
+                    // belt: what the belt and each hand hold, and where the belt bottles are
+                    var sb = new System.Text.StringBuilder("[test] belt " + PotionVR.Hands.PotionBelt.Describe());
+                    for (var i = 0; PotionVR.Hands.PotionBelt.TryGetSlotWorld(i, out var w); i++)
+                    {
+                        PotionVR.Hands.PotionBelt.TryGetSlotTracking(i, out var tr);
+                        sb.Append($"\n  slot {i} world {w} tracking {tr}");
+                    }
+                    sb.Append($"\n  duck {VRRig.DuckOffset:F2} m, head tracking {VRInput.HeadPosition}");
+                    Log.Msg(sb.ToString());
+                    break;
+                }
+                case "handbelt":
+                {
+                    // handbelt <left|right> <i> [dx dy dz]: put the hand on belt bottle i (tracking space offset)
+                    if (!PotionVR.Hands.PotionBelt.TryGetSlotTracking(int.Parse(a[2]), out var tr)) { Fail($"handbelt: no belt slot {a[2]}"); break; }
+                    var off = a.Length > 5 ? V(a, 3) : Vector3.zero;
+                    Hand(a[1], (ref HandState h) => { h.Tracked = true; h.Position = h.AimPosition = tr + off; });
+                    Log.Msg($"[test] handbelt {a[1]} {a[2]} at tracking {tr + off}");
+                    break;
+                }
+                case "handat":
+                {
+                    // handat <left|right> <kind> [n] [dy]: put the hand on a world target (see FindTarget), dy above it
+                    var n = a.Length > 3 ? int.Parse(a[3]) : 0;
+                    if (!FindTarget(a[2], n, out var p, out var name, out var dist))
+                        break;
+                    if (a.Length > 4) p += Vector3.up * F(a[4]);
+                    var tr = VRRig.WorldToTracking(p);
+                    Hand(a[1], (ref HandState h) => { h.Tracked = true; h.Position = h.AimPosition = tr; });
+                    Log.Msg($"[test] handat {a[1]} {a[2]} #{n}: {name} world {p} tracking {tr} ({dist:F2} m from the eye)");
+                    break;
+                }
+                case "pourover":
+                {
+                    // pourover <src left|right>: hold the source hand's bottle tilted over the other hand's bottle
+                    var srcRight = a[1] == "right";
+                    var other = srcRight ? VRInput.SimLeft : VRInput.SimRight;
+                    var top = other.Position + other.Rotation * new Vector3(0f, 0.07f, 0f);
+                    var rot = Quaternion.Euler(-10f, 0f, srcRight ? 120f : -120f);
+                    var grip = top + new Vector3(0f, 0.05f, 0f) - rot * new Vector3(0f, 0.07f, 0f);
+                    Hand(a[1], (ref HandState h) => { h.Tracked = true; h.Position = h.AimPosition = grip; h.Rotation = h.AimRotation = rot; });
+                    Log.Msg($"[test] pourover {a[1]}: grip {grip} over {top}");
+                    break;
+                }
                 case "haptic":
                 {
                     // haptic <left|right>: real OpenXR haptic on the runtime's controller (not the simulated input)
@@ -405,6 +460,17 @@ namespace PotionVR.Test
                     }
                 n = 0;
             }
+            else if (kind == "freeslot")
+            {
+                // empty shelf slots within reach height
+                foreach (var slot in UnityEngine.Object.FindObjectsByType<Il2CppCodeBase.Components.Slots.SlotFacade>(FindObjectsSortMode.None))
+                {
+                    var p = slot.transform.position;
+                    if (slot._potion != null || p.y < feet + 0.4f || p.y > feet + 2.0f)
+                        continue;
+                    targets.Add(((p - eye).magnitude, p, Diagnostics.Path(slot.transform)));
+                }
+            }
             else if (kind.StartsWith("slot"))
             {
                 foreach (var slot in UnityEngine.Object.FindObjectsByType<Il2CppCodeBase.Components.Slots.SlotFacade>(FindObjectsSortMode.None))
@@ -550,6 +616,8 @@ namespace PotionVR.Test
                 "aim" => PotionVR.Hands.AimTracker.Target.ToString(),
                 "raised" => (PotionVR.Hands.AimTracker.Raised != "-").ToString().ToLowerInvariant(),
                 "held" => PotionVR.Hands.AimTracker.Held.ToString(),
+                "lefthand" => PotionVR.Hands.PotionBelt.Describe().Contains("left=-") ? "empty" : "full",
+                "righthand" => PotionVR.Hands.PotionBelt.Describe().Contains("right=-") ? "empty" : "full",
                 "thrown" => (PotionVR.Hands.HandGestures.LastThrow != "-").ToString().ToLowerInvariant(),
                 _ => "?",
             };

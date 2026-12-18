@@ -24,8 +24,25 @@ through OpenXR, using [MelonLoader](https://github.com/LavaGang/MelonLoader).
 - URP post-processing is switched off on the game's cameras, because it renders black under OpenXR in this
   build. The scene loses bloom and colour grading.
 
-**In progress (Tier 2):** tracked hands, aiming with the controller, pouring by tilting, throwing, haptics, and a
-laser pointer for world-locked menu panels.
+**Done (Tier 2):**
+
+- Laser pointer for the world-locked menus (point with the right controller, click with the trigger).
+- Aiming with the right controller: grabbing, shelving and pouring at a distance follow where the controller
+  points, walking still follows your head.
+- **The potion belt** (default, `HandMode = belt`): the bottles you carry hang at your waist. Take one out with
+  either hand by closing the grip on it, let go to hang it back.
+  - Tilt a bottle over the bottle in your other hand to pour into it (the game's own pour: only the same essence,
+    or into an empty bottle; a refused pour gives a double buzz).
+  - Tilt a bottle towards a vat or a shelved bottle to pour there.
+  - Let go of a bottle next to a free shelf slot to shelve it; let go during a fast swing to throw it.
+  - Close an empty hand on a bottle in the world (a shelf, the floor, the pile) to grab it.
+  - Duck (hold the right stick down) to reach the floor without bending down.
+- With `HandMode = row` the game's bottle row follows the left hand instead, as before: tilt the left hand to
+  pour, flick it to throw.
+- Haptics: aim on a new target, a bottle entering or leaving the hand, snap turn, menu clicks, pours.
+
+Every change to the game goes through the game's own actions (grab, shelve, select, raise, pour, drop), so reach,
+capacity and essence rules apply, and the co-op mod sees the same events as with a gamepad.
 
 ## Controls
 
@@ -36,15 +53,34 @@ Right-handed layout; with `LeftHanded = true` the two hands swap roles.
 | Left stick | Move | Navigate | Move (left stick) / Navigate |
 | Left stick click | Sprint | – | Sprint (left stick press) |
 | Right stick left/right | Turn (snap 30° or smooth) | Navigate | – (VR turn) / Navigate (right stick) |
-| Right stick up/down | Next / previous bottle (one step per push) | Navigate | PotionSelectNext / Previous (right / left shoulder) |
+| Right stick up | Next bottle (one step per push; belt mode: a fallback) | Navigate | PotionSelectNext (right shoulder) |
+| Right stick down | Belt mode: duck while held (view, hands and belt go down 0.7 m). Row mode: previous bottle | Navigate | – (VR only) / PotionSelectPrevious (left shoulder) |
 | Right stick click, hold 1 s | Recenter | Recenter | – (VR only) |
 | Right trigger | Grab / place | – | Interact (West) |
-| Right grip (analog) | Raise / pour | – | PotionConfirm (right trigger) |
+| Right grip (analog) | Belt mode: hold a bottle (see below). Row mode: raise / pour | – | – / PotionConfirm (right trigger) |
+| Left grip | Belt mode: hold a bottle. Row mode: hold, swing and let go to throw | – | – (VR only) |
 | A | Jump | Submit | Jump / Submit (South) |
 | B | Drop | Cancel / back | Drop / Cancel (East) |
 | X | Undo | – | Undo (North) |
 | Y | Skills board | – | SkillsBoard (Select) |
 | Menu button (either hand) | Pause | Pause / resume | Pause (Start) |
+
+**Hands and the belt (belt mode):**
+
+| Gesture | Effect |
+|---|---|
+| Close the grip on a belt bottle | That hand holds it (it becomes the game's selected bottle). |
+| Open the grip | The bottle hangs back on the belt. |
+| Open the grip next to a free shelf slot | The bottle is shelved there. |
+| Open the grip during a fast swing (> 1.8 m/s) | The bottle is thrown with the hand's velocity. |
+| Tilt a held bottle (> 100°) over the other hand's bottle | Pour into it; straighten to stop. |
+| Tilt a held bottle towards a vat or a shelved bottle | Pour there (aimed with that hand). |
+| Close an empty hand on a bottle in the world | Grab it (the game checks reach and room). |
+| Hold the right stick down | Duck: reach the floor without bending. Release to stand up. |
+
+The belt follows your body, not your gaze: it turns with you once your head turns more than 30° away.
+Apron rows (once unlocked in the game) hang below the hand row; apron bottles can be taken out and looked at, but
+pouring and shelving work with the hand row only.
 
 The game's Zoom (left trigger) is not mapped and is disabled in VR. Sticks have a radial deadzone of 0.15.
 Snap turn and bottle selection fire once per push and re-arm when the stick returns near the centre.
@@ -117,6 +153,8 @@ Stored in `<game>/UserData/MelonPreferences.cfg`, section `[PotionVR]` (created 
 | `SmoothTurnDegreesPerSecond` | `120` | Smooth turn speed at full stick. |
 | `LeftHanded` | `false` | Swap the controller roles. |
 | `UiDistance` | `1.0` | Distance of menus and HUD in meters (for the world-locked menu panels; work in progress). |
+| `HandMode` | `"belt"` | `belt`: bottles at the waist, taken out with either hand. `row`: the game's bottle row follows the left hand. Command line: `--vr-hands belt\|row`. |
+| `DuckHeight` | `0.7` | How far the view goes down while ducking (right stick held down), in meters. |
 
 Command-line flags (Steam launch options, after `%command%`) override the file:
 
@@ -175,6 +213,13 @@ Script commands (one per line, `#` starts a comment; angles in degrees):
 | `expect state=STATE \| xr=STATE \| inlevel=true\|false \| gamepad=true\|false` | Check a value; a mismatch counts as a failure. |
 | `cameras` | Log the scene's cameras. |
 | `cam NAME post\|xr\|enabled\|mask\|clear\|unstack\|stereo VALUE` | Experiment on a camera (debugging). |
+| `handmode belt\|row` | Switch the hand mode for this run. |
+| `belt` | Log what the belt and each hand hold, and the belt bottle positions. |
+| `handbelt left\|right I [DX DY DZ]` | Put a hand on belt bottle I. |
+| `handat left\|right potion\|shelved\|freeslot\|slot\|vat\|uidN [N] [DY]` | Put a hand on a world target. |
+| `pourover left\|right` | Hold that hand's bottle tilted over the other hand's bottle. |
+| `tilt left\|right DEGREES` | Roll a hand about its aim direction. |
+| `expect lefthand=\|righthand=empty\|full`, `held=N`, `raised=`, `thrown=`, `aim=` | More checks. |
 | `quit` | Log the failure count and quit the game. |
 
 Example scripts: `tests/scripts/smoke.txt` (XR starts, menu renders in both eyes), `lab.txt` (continue the save,

@@ -1,5 +1,7 @@
 # Tilt-to-pour, verified on game state: bottle -> shelved bottle, then bottle -> vat.
 # Changes the save (pours, grabs): back it up first and restore afterwards.
+# the off-hand row mode (the belt has its own tests: belt, belt_world)
+handmode row
 head 0 1.6 0 0 0 0
 wait 12
 tap right primary
