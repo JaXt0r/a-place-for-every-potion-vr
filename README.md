@@ -1,2 +1,203 @@
-# a-place-for-every-potion-vr
-VR mod for the Unity game: A Place for Every Potion
+# A Place for Every Potion VR
+
+A VR mod for **A Place for Every Potion** (Steam app 5189500). It runs the game in a PC VR headset
+through OpenXR, using [MelonLoader](https://github.com/LavaGang/MelonLoader).
+
+> **Unofficial mod.** It is not made or supported by the game's developer. Report problems here, not to them.
+> Work in progress: the game is playable seated or standing with controllers, but hands and motion controls are
+> not done yet.
+
+## What it does
+
+**Done (Tier 1):**
+
+- Stereo rendering in the headset through OpenXR.
+- 6DoF head tracking. In the lab the headset decides where the hero looks: walking direction, the aim ray and
+  what you pick up follow your head.
+- Smooth locomotion on the stick, with snap turn (default) or smooth turn.
+- Every game action on the VR controllers. The controllers drive a virtual gamepad, so the game's own gamepad
+  bindings do the work and no game logic is changed.
+- Menus and the HUD are moved into the 3D view (screen-space overlays never reach the headset). Menus are
+  world-locked: you can look around them; the HUD stays in view during gameplay.
+- No head bob, no landing bounce, no zoom (all of them move or warp the view without you moving).
+- Recenter: hold the right stick click for one second, or use your runtime's recenter.
+- URP post-processing is switched off on the game's cameras, because it renders black under OpenXR in this
+  build. The scene loses bloom and colour grading.
+
+**In progress (Tier 2):** tracked hands, aiming with the controller, pouring by tilting, throwing, haptics, and a
+laser pointer for world-locked menu panels.
+
+## Controls
+
+Right-handed layout; with `LeftHanded = true` the two hands swap roles.
+
+| VR controller | In the lab | In menus | Game action (gamepad binding) |
+|---|---|---|---|
+| Left stick | Move | Navigate | Move (left stick) / Navigate |
+| Left stick click | Sprint | – | Sprint (left stick press) |
+| Right stick left/right | Turn (snap 30° or smooth) | Navigate | – (VR turn) / Navigate (right stick) |
+| Right stick up/down | Next / previous bottle (one step per push) | Navigate | PotionSelectNext / Previous (right / left shoulder) |
+| Right stick click, hold 1 s | Recenter | Recenter | – (VR only) |
+| Right trigger | Grab / place | – | Interact (West) |
+| Right grip (analog) | Raise / pour | – | PotionConfirm (right trigger) |
+| A | Jump | Submit | Jump / Submit (South) |
+| B | Drop | Cancel / back | Drop / Cancel (East) |
+| X | Undo | – | Undo (North) |
+| Y | Skills board | – | SkillsBoard (Select) |
+| Menu button (either hand) | Pause | Pause / resume | Pause (Start) |
+
+The game's Zoom (left trigger) is not mapped and is disabled in VR. Sticks have a radial deadzone of 0.15.
+Snap turn and bottle selection fire once per push and re-arm when the stick returns near the centre.
+
+## Requirements
+
+- The Steam version of the game, on Windows or on Linux with Proton.
+- A PC VR headset and an **OpenXR runtime**: SteamVR, WiVRn, Monado, Virtual Desktop, Oculus/Meta, WMR, …
+  The mod uses whichever runtime is set as the system's active OpenXR runtime.
+- MelonLoader **0.7.x** (tested with 0.7.3).
+
+## Installation
+
+1. **Install MelonLoader 0.7.x** into the game folder: download `MelonLoader.Installer.exe` from the
+   [MelonLoader releases](https://github.com/LavaGang/MelonLoader/releases), select
+   `A Place for Every Potion.exe`, pick version 0.7.3 (or newer 0.7.x). Start the game once and let MelonLoader set
+   itself up, then close it. (On Linux, see the Proton notes below first.)
+
+2. **Install Unity's OpenXR plugin into the game.** The game ships without it, and it is not bundled with this mod
+   (Unity Companion License). Either run
+
+   ```sh
+   tools/install-openxr.sh "/path/to/A Place for Every Potion"
+   ```
+
+   (it downloads `com.unity.xr.openxr` 1.18.1 from Unity's public package registry and copies the files), or do it
+   by hand: download `https://download.packages.unity.com/com.unity.xr.openxr/-/com.unity.xr.openxr-1.18.1.tgz`,
+   unpack it, and copy, inside the game folder (`<game>` = the folder with `A Place for Every Potion.exe`):
+
+   | From the package | To |
+   |---|---|
+   | `package/Runtime/windows/x64/UnityOpenXR.dll` | `<game>/A Place for Every Potion_Data/Plugins/x86_64/` |
+   | `package/RuntimeLoaders/windows/x64/openxr_loader.dll` | `<game>/A Place for Every Potion_Data/Plugins/x86_64/` |
+   | `package/Runtime/UnitySubsystemsManifest.json` | `<game>/A Place for Every Potion_Data/UnitySubsystems/UnityOpenXR/` |
+   | `package/Runtime/MockRuntime/windows/x64/*.dll` (optional, for testing) | `<game>/PotionVR/MockRuntime/` |
+
+   Without these files the mod logs `OpenXR plugin not installed (...) missing` and the game runs flat.
+
+3. **Install the mod:** put `PotionVR.dll` into `<game>/Mods/`.
+
+4. Start your OpenXR runtime, then the game.
+
+### Linux / Proton notes
+
+- Set the game's Steam launch options to
+
+  ```
+  WINEDLLOVERRIDES="version=n,b" %command% -force-d3d11
+  ```
+
+  `version=n,b` lets MelonLoader's proxy DLL load under Wine; `-force-d3d11` selects the renderer that the OpenXR
+  path is tested with.
+- Proton bridges OpenXR to the native Linux runtime. Runtimes that talk over a socket (WiVRn, Monado) need that
+  socket visible inside Steam's runtime container, e.g. add
+  `PRESSURE_VESSEL_FILESYSTEMS_RW=$XDG_RUNTIME_DIR/wivrn/comp_ipc` (WiVRn) or
+  `PRESSURE_VESSEL_FILESYSTEMS_RW=$XDG_RUNTIME_DIR/monado_comp_ipc` (Monado) in front of the launch options. The
+  exact socket path depends on your runtime version.
+
+## Settings
+
+Stored in `<game>/UserData/MelonPreferences.cfg`, section `[PotionVR]` (created on first start):
+
+| Key | Default | Meaning |
+|---|---|---|
+| `Enabled` | `true` | Start the game in VR. |
+| `Runtime` | `"default"` | `default`: the system's OpenXR runtime. `mock`: Unity's mock runtime (no headset; needs the mock DLLs from step 2). |
+| `TestScript` | `""` | Developer testing: path of a test script to run (relative to the game folder). Empty: none. |
+| `SnapTurn` | `true` | Turn in steps (`true`) or smoothly (`false`). |
+| `SnapTurnDegrees` | `30` | Degrees per snap turn. |
+| `SmoothTurnDegreesPerSecond` | `120` | Smooth turn speed at full stick. |
+| `LeftHanded` | `false` | Swap the controller roles. |
+| `UiDistance` | `1.0` | Distance of menus and HUD in meters (for the world-locked menu panels; work in progress). |
+
+Command-line flags (Steam launch options, after `%command%`) override the file:
+
+- `--no-vr`: start flat, the mod stays idle.
+- `--vr-runtime mock`: use Unity's mock OpenXR runtime.
+- `--vr-test <script>`: run a test script (see below).
+
+## Building from source
+
+Needs the .NET SDK (6 or newer) and the game with MelonLoader installed and started once (the build references
+MelonLoader's generated `Il2CppAssemblies`).
+
+```sh
+dotnet build -c Release
+```
+
+The game folder defaults to the standard Steam library location (`~/.local/share/Steam/steamapps/common/...` on
+Linux, `C:\Program Files (x86)\Steam\steamapps\common\...` on Windows). Point elsewhere with
+`-p:GameDir="/path/to/A Place for Every Potion"` or a `Directory.Build.props.user` next to `PotionVR.csproj`.
+After building, `PotionVR.dll` is copied into `<game>/Mods`; add `-p:NoDeploy=true` to skip that.
+
+## Testing without a headset
+
+**Unit tests** cover the controller mapping (`src/Input/ControlMapper.cs`: deadzone, snap/smooth turn, trigger
+hysteresis, button mapping in gameplay and menus, recenter hold, left-handed swap). They need no game files:
+
+```sh
+dotnet test tests/PotionVR.Tests
+```
+
+**In-game test scripts** replace the headset and controllers with scripted values and drive the real game. Run with
+`--vr-test <script>` (usually with `--vr-runtime mock`), or set `TestScript`. Results go to
+`MelonLoader/Latest.log` (lines prefixed `[test]`), screenshots (desktop and each eye) to an `out` folder next to
+the script. `tools/deploy-tests.sh` copies `tests/scripts/*.txt` into `<game>/PotionVR/tests/`.
+
+On Linux, `tools/vrtest.sh <name> [timeout]` runs `tests/scripts/<name>.txt` end to end against a headless Monado
+(simulated headset, null compositor). It needs `monado-service`, an OpenVR runtime for Proton's OpenXR bridge
+(xrizer), and the Monado socket exposed to the Steam container (see the comments in the script). It restarts
+Steam.
+
+Script commands (one per line, `#` starts a comment; angles in degrees):
+
+| Command | Effect |
+|---|---|
+| `wait SECONDS` | Pause the script. |
+| `waitstate STATE [TIMEOUT]` | Wait for a game state (e.g. `Playing`), default timeout 60 s. |
+| `log TEXT` | Write a line to the log. |
+| `head X Y Z PITCH YAW ROLL` | Set the headset pose (tracking space). |
+| `hand left\|right X Y Z PITCH YAW ROLL` | Set a controller pose (marks it tracked). |
+| `stick left\|right X Y` | Set a thumbstick. |
+| `trigger left\|right VALUE`, `grip left\|right VALUE` | Set an analog value (0..1). |
+| `button left\|right primary\|secondary\|stick\|menu 0\|1` | Press or release a button. |
+| `tap left\|right primary\|secondary\|stick\|menu\|trigger\|grip [SECONDS]` | Press, wait (default 0.2 s), release. |
+| `screenshot NAME` | Save `NAME_desktop.png` and `NAME_eye0/1.png`. |
+| `state` | Log game state, XR state, camera, hero and look values. |
+| `expect state=STATE \| xr=STATE \| inlevel=true\|false \| gamepad=true\|false` | Check a value; a mismatch counts as a failure. |
+| `cameras` | Log the scene's cameras. |
+| `cam NAME post\|xr\|enabled\|mask\|clear\|unstack\|stereo VALUE` | Experiment on a camera (debugging). |
+| `quit` | Log the failure count and quit the game. |
+
+Example scripts: `tests/scripts/smoke.txt` (XR starts, menu renders in both eyes), `lab.txt` (continue the save,
+look, turn, walk, pause), `move.txt`.
+
+## Co-op mod compatibility
+
+The [co-op mod](https://github.com/csermet/A-Place-for-Every-Potion-Coop-Mod) and this mod can be installed
+together. The only game method both patch is `GameStateMachine.Enter`, where both only add a postfix, and the
+co-op mod reads nothing this mod overrides in a harmful way. Known limits:
+
+- **Your pose is shared correctly.** The co-op mod sends the hero position and `HeroLook` yaw/pitch; this mod
+  sets those from the headset, so the other player sees where you look. Leaning (room-scale head movement) and
+  tracked hands are not sent.
+- **Its on-screen text is not visible in the headset.** The co-op status bar and the other player's name label
+  are drawn with Unity's IMGUI, which only reaches the desktop window. The other player's body is a normal 3D
+  object and is visible. The co-op window itself (from the main or pause menu) is a regular game window and
+  shows up in VR.
+- **Text boxes need the keyboard.** Typing a name or an IP address in the co-op window uses the physical
+  keyboard, and while a text box is focused only Enter/Escape on the keyboard (or a mouse click) leaves it;
+  the controller's Cancel button is blocked there. Host/join from the list works with controllers.
+- **Undo (X) does nothing while connected:** the co-op mod disables undo in co-op.
+
+## License
+
+[MIT](LICENSE). Unity's OpenXR plugin is not part of this mod; it is fetched from Unity under its own license.

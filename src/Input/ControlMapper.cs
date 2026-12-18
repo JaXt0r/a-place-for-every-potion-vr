@@ -93,7 +93,10 @@ namespace PotionVR.Input
                 // Menus: the main stick navigates too (the game binds the right stick to Navigate).
                 o.RightX = mx;
                 o.RightY = my;
-                _turnArmed = true;
+                // Disarm until the stick is back near the centre, so a stick still held when a menu closes does not
+                // snap-turn or switch bottles the moment gameplay resumes.
+                _turnArmed = false;
+                _bottleArmed = false;
             }
 
             // Trigger with hysteresis so a half-pressed trigger does not chatter.
