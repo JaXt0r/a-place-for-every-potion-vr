@@ -8,6 +8,11 @@ namespace PotionVR.Input
     {
         public bool Tracked;
         public Vector3 Position;      // grip pose
+        /// <summary>
+        /// Hand frame: up runs along the fist (where a bottle held in it points), forward towards the knuckles. Real
+        /// devices report the OpenXR grip pose, whose forward is the fist axis; it is turned by GripPitch (90) into
+        /// this frame. Simulated hands set it directly.
+        /// </summary>
         public Quaternion Rotation;
         public Vector3 AimPosition;   // aim (pointer) pose
         public Quaternion AimRotation;
@@ -72,8 +77,23 @@ namespace PotionVR.Input
             if (!XRDevices.Read(head, "CenterEyeRotation", out HeadRotation))
                 XRDevices.Read(head, "DeviceRotation", out HeadRotation);
 
-            Left = ReadHand(XRDevices.Hand(false));
-            Right = ReadHand(XRDevices.Hand(true));
+            Left = ReadHand(XRDevices.Hand(false), false);
+            Right = ReadHand(XRDevices.Hand(true), true);
+        }
+
+        static readonly bool[] _poseLogged = new bool[2];
+
+        /// <summary>Once per controller: which poses the runtime gives and how the aim ray sits against the grip.</summary>
+        static void LogPoses(bool right, in HandState h, bool aimRead)
+        {
+            var i = right ? 1 : 0;
+            if (_poseLogged[i] || !h.Tracked)
+                return;
+            _poseLogged[i] = true;
+            var aimFwd = h.AimRotation * Vector3.forward;
+            var fist = h.Rotation * Vector3.up;
+            Log.Msg($"input: {(right ? "right" : "left")} controller: aim pose {(aimRead ? "from the runtime" : "MISSING, using the grip pose")}, " +
+                    $"aim ray {Vector3.Angle(fist, aimFwd):F0} deg from the fist axis (GripPitch {Settings.GripPitch:F0}); aim pitch {-Mathf.Asin(Mathf.Clamp(aimFwd.y, -1f, 1f)) * Mathf.Rad2Deg:F0}, fist {Vector3.Angle(fist, Vector3.up):F0} deg from upright");
         }
 
         static float Rnd(float amplitude) => (float)(_rng.NextDouble() * 2.0 - 1.0) * amplitude;
@@ -101,17 +121,19 @@ namespace PotionVR.Input
             return h;
         }
 
-        static HandState ReadHand(ulong id)
+        static HandState ReadHand(ulong id, bool right)
         {
             var h = HandState.Idle;
             if (id == 0)
                 return h;
             h.Tracked = XRDevices.Read(id, "DevicePosition", out h.Position);
-            XRDevices.Read(id, "DeviceRotation", out h.Rotation);
+            XRDevices.Read(id, "DeviceRotation", out Quaternion grip);
+            h.Rotation = grip * Quaternion.Euler(Settings.GripPitch, 0f, 0f);
             if (!XRDevices.Read(id, "PointerPosition", out h.AimPosition))
                 h.AimPosition = h.Position;
-            if (!XRDevices.Read(id, "PointerRotation", out h.AimRotation))
-                h.AimRotation = h.Rotation;
+            var aimRead = XRDevices.Read(id, "PointerRotation", out h.AimRotation);
+            if (!aimRead)
+                h.AimRotation = grip;
             XRDevices.Read(id, "Trigger", out h.Trigger);
             if (h.Trigger == 0f && XRDevices.ReadButton(id, "TriggerButton"))
                 h.Trigger = 1f;
@@ -121,6 +143,7 @@ namespace PotionVR.Input
             h.Secondary = XRDevices.ReadButton(id, "SecondaryButton");
             h.StickClick = XRDevices.ReadButton(id, "Primary2DAxisClick");
             h.Menu = XRDevices.ReadButton(id, "MenuButton");
+            LogPoses(right, h, aimRead);
             return h;
         }
 

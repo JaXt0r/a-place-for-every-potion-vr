@@ -1,5 +1,5 @@
-# Lab with real-controller conventions: aim straight down at a floor bottle while looking ahead, duck with the stick
-# pushed down hard enough to click it, the belt in view at 45 degrees, belt height hot reload.
+# Lab with real-controller conventions: aim straight down at a floor bottle while looking ahead, the stick pushed down
+# hard enough to click it (no duck, no recenter), duck with the left trigger, the belt in view at 45 degrees, belt height hot reload.
 # Continues the save: back it up first and restore it afterwards.
 log lab_real test start
 head 0 1.6 0 0 0 0
@@ -21,19 +21,36 @@ wait 0.6
 aimcheck 6
 # (the save holds bottles: with a full hand the game targets surfaces, not bottles)
 screenshot lr_aim_down
+# the same, looking 50 degrees down at it: the ray must end on the bottle in the eye images (hand camera follows the head)
+head 0 1.6 0 50 0 0
+wait 0.4
+aimcheck 6
+screenshot lr_aim_down_look
+head 0 1.6 0 0 0 0
 handrot right 80 30 0
 wait 0.4
 aimcheck
-# duck: stick pushed down so hard that it clicks, held 2 s: ducks, never recenters
+# the stick pushed down so hard that it clicks, held 2 s: selects a bottle, never ducks or recenters
 hand right 0.25 1.1 0.3 10 0 0
 stick right 0.05 -1
 button right stick 1
 wait 2
-expect duck=down
+expect duck=up
 expect recenters=0
-screenshot lr_ducked
 button right stick 0
 stick right 0 0
+wait 0.3
+# duck: the left trigger toggles (a resting finger with noise must not)
+tap left trigger
+wait 0.6
+expect duck=down
+screenshot lr_ducked
+trigger left 0.3
+wait 0.5
+trigger left 0
+wait 0.3
+expect duck=down
+tap left trigger
 wait 0.6
 expect duck=up
 # a clean click-and-hold with the stick centred recenters
@@ -47,14 +64,14 @@ hand left -0.25 1.0 0.3 0 0 0
 hand right 0.25 1.0 0.3 0 0 0
 head 0 1.6 0 45 0 0
 wait 0.8
-expect beltdrop=0.35
+expect beltdrop=0.28
 screenshot lr_belt45
 # hot reload of the belt height
-setpref BeltBelowHead 0.25
+setpref BeltBelowHead 0.22
 wait 1.6
-expect beltdrop=0.25
+expect beltdrop=0.22
 screenshot lr_belt45_higher
-setpref BeltBelowHead 0.35
+setpref BeltBelowHead 0.28
 wait 1.6
-expect beltdrop=0.35
+expect beltdrop=0.28
 quit

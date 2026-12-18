@@ -20,13 +20,13 @@ namespace PotionVR
         static MelonPreferences_Entry<bool> _enabled, _leftHanded, _debugInput, _gameCrosshair;
         static MelonPreferences_Entry<string> _runtime, _testScript, _handMode, _desktopView;
         // Turning
-        static MelonPreferences_Entry<bool> _snapTurn;
+        static MelonPreferences_Entry<bool> _snapTurn, _duckToggle;
         static MelonPreferences_Entry<double> _snapDegrees, _smoothSpeed;
         // Menus
         static MelonPreferences_Entry<double> _menuDistance, _menuWidth;
         // Belt and bottles
         static MelonPreferences_Entry<double> _beltBelowHead, _beltForward, _beltSpacing, _beltCurve, _beltFollow, _takeRadius;
-        static MelonPreferences_Entry<double> _bottleScale, _bottleX, _bottleY, _bottleZ;
+        static MelonPreferences_Entry<double> _bottleScale, _bottleX, _bottleY, _bottleZ, _gripPitch;
         // Pouring, world
         static MelonPreferences_Entry<double> _tiltPour, _tiltStop, _pourOverRadius, _grabRadius, _shelveRadius, _throwSpeed;
         // Duck, haptics, spectator
@@ -57,6 +57,7 @@ namespace PotionVR
 
         public static float BottleScale => Math.Max(0.05f, F(_bottleScale));
         public static UnityEngine.Vector3 BottleOffset => new(F(_bottleX), F(_bottleY), F(_bottleZ));
+        public static float GripPitch => F(_gripPitch);
         public static float TiltPourDegrees => F(_tiltPour);
         public static float TiltStopDegrees => F(_tiltStop);
         public static float PourOverRadius => Math.Max(0.02f, F(_pourOverRadius));
@@ -64,6 +65,7 @@ namespace PotionVR
         public static float ShelveRadius => Math.Max(0.02f, F(_shelveRadius));
         public static float ThrowSpeed => Math.Max(0.3f, F(_throwSpeed));
         public static float DuckHeight => Math.Max(0f, F(_duckHeight));
+        public static bool DuckToggle => _duckToggle.Value;
         public static float DuckSeconds => Math.Max(0f, F(_duckSeconds));
         public static float HapticStrength => Math.Clamp(F(_hapticStrength), 0f, 2f);
         public static float SpectatorFov => Math.Clamp(F(_spectatorFov), 40f, 120f);
@@ -89,9 +91,9 @@ namespace PotionVR
             _menuDistance = E("MenuDistance", 1.6, "Distance of menu panels in metres (applies the next time a menu opens)");
             _menuWidth = E("MenuWidth", 1.9, "Width of menu panels in metres (applies the next time a menu opens)");
 
-            _beltBelowHead = E("BeltBelowHead", 0.35, "Belt height below the eyes in metres (smaller: higher)");
-            _beltForward = E("BeltForward", 0.35, "Belt distance in front of the body in metres");
-            _beltSpacing = E("BeltSpacing", 0.11, "Distance between bottles on the belt in metres");
+            _beltBelowHead = E("BeltBelowHead", 0.28, "Belt height below the eyes in metres (smaller: higher)");
+            _beltForward = E("BeltForward", 0.42, "Belt distance in front of the body in metres");
+            _beltSpacing = E("BeltSpacing", 0.14, "Distance between bottles on the belt in metres");
             _beltCurve = E("BeltCurve", 0.8, "How much the belt curves around the body (0: straight)");
             _beltFollow = E("BeltFollowDegrees", 30.0, "The belt turns with the body once the head looks more than this many degrees away");
             _takeRadius = E("BeltTakeRadius", 0.12, "A closing hand takes a belt bottle within this distance (metres)");
@@ -101,6 +103,7 @@ namespace PotionVR
             _bottleY = E("BottleOffsetY", -0.06, "Bottle position in the hand: up (+) / down (-) along the controller, metres");
             _bottleZ = E("BottleOffsetZ", 0.0, "Bottle position in the hand: forward (+) / back (-), metres");
 
+            _gripPitch = E("GripPitch", 90.0, "Angle between the controller's grip pose and a bottle held in the fist (90: along the fist, as OpenXR defines the grip). Smaller: the bottle leans back towards you");
             _tiltPour = E("TiltPourDegrees", 100.0, "Tilting a bottle this far (degrees from upright) starts pouring");
             _tiltStop = E("TiltStopDegrees", 60.0, "Straightening below this stops pouring and lowers the bottle");
             _pourOverRadius = E("PourOverRadius", 0.15, "Pouring into the other hand's bottle works within this distance (metres)");
@@ -108,7 +111,8 @@ namespace PotionVR
             _shelveRadius = E("ShelveRadius", 0.15, "Letting go next to a free shelf slot within this distance shelves the bottle (metres)");
             _throwSpeed = E("ThrowSpeed", 1.8, "Letting go while the hand moves faster than this (m/s) throws the bottle");
 
-            _duckHeight = E("DuckHeight", 0.7, "How far the view goes down while ducking (main stick held down), metres");
+            _duckHeight = E("DuckHeight", 0.7, "How far the view goes down while ducking (off-hand trigger), metres");
+            _duckToggle = E("DuckToggle", true, "true: pull the off-hand trigger to duck, pull again to stand up. false: duck while it is held");
             _duckSeconds = E("DuckSeconds", 0.15, "Time to duck down or stand up, seconds");
             _hapticStrength = E("HapticStrength", 1.0, "Vibration strength (0: off, 1: normal, up to 2)");
             _spectatorFov = E("SpectatorFov", 75.0, "DesktopView = spectator: field of view in degrees");

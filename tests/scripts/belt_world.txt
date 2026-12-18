@@ -7,14 +7,18 @@ waitstate Playing 90
 wait 3
 hand left -0.25 1.0 0.3 0 0 0
 hand right 0.25 1.0 0.3 0 0 0
+# make room in the hand row (a full hand refuses grabs): drop the selected bottle
+tap right secondary
+wait 1.5
 heldbase
 expect held=+0
 # walk up to the nearest bottle lying on the floor
 walkto potion 0 0.5 20
 wait 0.5
-# duck: main stick held down
-stick right 0 -1
+# duck: pull the off-hand (left) trigger once (toggle)
+tap left trigger
 wait 0.5
+expect duck=down
 aimdebug 1
 belt
 head 0 1.6 0 60 0 0
@@ -27,7 +31,7 @@ belt
 expect held=+1
 expect righthand=full
 screenshot duck_grabbed
-stick right 0 0
+tap left trigger
 wait 0.5
 belt
 hand right 0.2 1.2 0.35 -10 0 0

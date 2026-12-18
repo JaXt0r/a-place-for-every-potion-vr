@@ -83,6 +83,7 @@ namespace PotionVR
         public override void OnSceneWasLoaded(int buildIndex, string sceneName)
         {
             Log.Msg($"scene loaded: {sceneName}");
+            HandCamera.Forget();
             Hands.HandView.Forget();
             Hands.PotionBelt.Forget();
             _duck.Reset();
@@ -148,6 +149,7 @@ namespace PotionVR
                 }
                 VRInput.Update();
                 VRRig.Apply();
+                HandCamera.BeforeRender();
                 Hands.HandView.BeforeRender();
                 Hands.PotionBelt.BeforeRender();
                 Hands.AimRay.Draw();
@@ -164,23 +166,17 @@ namespace PotionVR
             var mainPad = ToPad(main);
             if (VRPointer.Active)
                 mainPad.Trigger = 0f; // the trigger clicks with the laser pointer in menus
-            // Belt mode: main stick down (held) ducks; the stick's bottle selection stays as a fallback upwards.
+            // The off-hand trigger ducks (toggle or hold, setting DuckToggle); the main stick's Y selects bottles.
             var gameplay = GameState.InGameplay && VRRig.InLevel;
-            var duckable = gameplay && VRRig.DrivesHero && Hands.PotionBelt.Enabled;
+            var duckable = gameplay && VRRig.DrivesHero;
+            var offTrigger = (Settings.Mapper.LeftHanded ? VRInput.Right : VRInput.Left).Trigger;
             _duck.Height = Settings.DuckHeight;
             _duck.Seconds = Settings.DuckSeconds;
+            _duck.Toggle = Settings.DuckToggle;
             var duckWas = _duck.Held;
-            VRRig.DuckOffset = _duck.Update(mainPad.StickY, duckable, Time.unscaledDeltaTime);
+            VRRig.DuckOffset = _duck.Update(offTrigger, duckable, Time.unscaledDeltaTime);
             if (_duck.Held != duckWas && Settings.DebugInput)
-                Log.Msg($"input: duck {(_duck.Held ? "down" : "up")} (stick y {mainPad.StickY:F2}, {Settings.DuckHeight:F2} m)");
-            if (duckable && mainPad.StickY < 0f)
-            {
-                // The stick is zeroed for the mapper (no bottle selection downwards): drop its click too, or a stick
-                // pushed down hard enough to click would look centred and recenter.
-                if (mainPad.StickY < -0.3f)
-                    mainPad.StickClick = false;
-                mainPad.StickY = 0f;
-            }
+                Log.Msg($"input: duck {(_duck.Held ? "down" : "up")} (off-hand trigger {offTrigger:F2}, {(_duck.Toggle ? "toggle" : "hold")}, {Settings.DuckHeight:F2} m)");
             if (gameplay && Hands.PotionBelt.Enabled)
                 mainPad.Grip = 0f; // belt: the grips hold bottles; raising is the tilt's job
             var pad = _mapper.Map(mainPad, ToPad(off), gameplay, Time.unscaledDeltaTime);

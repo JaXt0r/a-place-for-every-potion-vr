@@ -54,8 +54,8 @@ namespace PotionVR.Input
     ///   left stick: move · left stick click: sprint · right stick X: turn · right stick Y: next/previous bottle
     ///   right trigger: grab/place (Interact) · right grip: raise/pour (PotionConfirm)
     ///   A: jump/submit · B: drop/cancel · X: undo · Y: skills board · menu: pause · hold right stick click: recenter
-    /// Gestures on top (see Gestures.cs, Hands/HandGestures.cs): tilt the off hand's bottles to raise/pour, swing the
-    /// off hand with its grip closed and open it to throw the selected bottle. Aiming follows the main controller.
+    /// The off-hand trigger ducks (Duck.cs, wired in VRMod). Gestures on top (Gestures.cs, Hands/HandGestures.cs,
+    /// Hands/PotionBelt.cs) use the grips. Aiming follows the main controller. Full table: CONTROLS.md.
     /// </summary>
     public sealed class ControlMapper
     {
