@@ -48,7 +48,7 @@ These are fixed in the simulator but not yet confirmed on a real headset:
       bending.
 - [ ] **Apron bottles** pour hand to hand only through the game's bottle-to-bottle pour (untested: the test save has no
       apron); tilting an apron bottle towards a vat or a shelved bottle does nothing.
-- [ ] **Undo (X) after hand grabs and let-goes is untested**: they call the game's grab and release directly, which
+- [ ] **Undo (right stick down) after hand grabs and let-goes is untested**: they call the game's grab and release directly, which
       may not record an undo step the way the aimed Interact does.
 - [ ] **Hands don't push things**: a hand only grabs; it does not knock or push bottles.
 - [ ] **The pause panel is small.** Tune `MenuWidth` / `MenuDistance`.
@@ -438,4 +438,4 @@ overrides in a harmful way. Known limits:
 - **Text boxes need the keyboard.** Typing a name or an IP address in the co-op window uses the physical
   keyboard, and while a text box is focused only Enter/Escape on the keyboard (or a mouse click) leaves it;
   the controller's Cancel button is blocked there. Host/join from the list works with controllers.
-- **Undo (X) does nothing while connected:** the co-op mod disables undo in co-op.
+- **Undo (right stick down) does nothing while connected:** the co-op mod disables undo in co-op.
