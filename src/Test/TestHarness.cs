@@ -268,9 +268,9 @@ namespace PotionVR.Test
                     // pourover <src left|right>: hold the source hand's bottle tilted over the other hand's bottle
                     var srcRight = a[1] == "right";
                     var other = srcRight ? VRInput.SimLeft : VRInput.SimRight;
-                    var top = other.Position + other.Rotation * new Vector3(0f, 0.07f, 0f);
+                    var top = other.Position + other.Rotation * new Vector3(0f, 0.21f, 0f);
                     var rot = Quaternion.Euler(-10f, 0f, srcRight ? 120f : -120f);
-                    var grip = top + new Vector3(0f, 0.05f, 0f) - rot * new Vector3(0f, 0.07f, 0f);
+                    var grip = top + new Vector3(0f, 0.05f, 0f) - rot * new Vector3(0f, 0.21f, 0f);
                     Hand(a[1], (ref HandState h) => { h.Tracked = true; h.Position = h.AimPosition = grip; h.Rotation = h.AimRotation = rot; });
                     Log.Msg($"[test] pourover {a[1]}: grip {grip} over {top}");
                     break;
@@ -281,6 +281,27 @@ namespace PotionVR.Test
                     var id = PotionVR.XR.XRDevices.Hand(a[1] == "right");
                     PotionVR.XR.XRDevices.Haptic(id, 0.5f, 0.1f);
                     Log.Msg($"[test] haptic sent to {a[1]} device {id}");
+                    break;
+                }
+                case "pointat":
+                {
+                    // pointat <left|right> <kind> [n]: turn that hand's laser onto a world target (the hand stays put)
+                    var n = a.Length > 3 ? int.Parse(a[3]) : 0;
+                    if (!FindTarget(a[2], n, out var p, out var name, out _))
+                        break;
+                    var from = VRRig.TrackingToWorld((a[1] == "left" ? VRInput.SimLeft : VRInput.SimRight).AimPosition);
+                    var rot = Quaternion.LookRotation(Quaternion.Inverse(VRRig.TrackingToWorldRotation) * (p - from).normalized, Vector3.up);
+                    Hand(a[1], (ref HandState h) => { h.Tracked = true; h.AimRotation = rot; });
+                    Log.Msg($"[test] pointat {a[1]} {a[2]} #{n}: {name} at {p} ({(p - from).magnitude:F2} m from the hand)");
+                    break;
+                }
+                case "padtap":
+                {
+                    // padtap <PadButton> [seconds]: press a game gamepad button directly (actions without a VR button)
+                    var b = (PotionVR.Input.PadButton)System.Enum.Parse(typeof(PotionVR.Input.PadButton), a[1]);
+                    VRMod.TestButtons |= b;
+                    _waitUntil = Time.unscaledTime + (a.Length > 2 ? F(a[2]) : 0.2f);
+                    _afterWait = () => VRMod.TestButtons &= ~b;
                     break;
                 }
                 case "aimat":
@@ -335,6 +356,26 @@ namespace PotionVR.Test
                     resolver.HandSlot_Performed(int.Parse(a[1]));
                     break;
                 }
+                case "fillapron":
+                {
+                    // fillapron <n>: take the n nearest loose bottles with the game's grab (hand row first, then the apron)
+                    var hero = VRRig.Hero;
+                    var picker = hero._picker;
+                    var list = new List<Il2CppCodeBase.Components.Potions.PotionFacade>();
+                    foreach (var potion in UnityEngine.Object.FindObjectsByType<Il2CppCodeBase.Components.Potions.PotionFacade>(FindObjectsSortMode.None))
+                        if (potion != null && !potion.IsViewModel && !potion.transform.IsChildOf(hero.transform) && potion.GetComponentInParent<Il2CppCodeBase.Components.Slots.SlotFacade>() == null)
+                            list.Add(potion);
+                    list.Sort((x, y) => (x.transform.position - hero.transform.position).sqrMagnitude.CompareTo((y.transform.position - hero.transform.position).sqrMagnitude));
+                    var taken = 0;
+                    foreach (var potion in list)
+                    {
+                        if (taken >= int.Parse(a[1])) break;
+                        var ok = picker.HasHandRoom ? picker.Grab(potion, null) : picker.HasApronRoom && picker.GrabIntoApron(potion, null);
+                        if (ok) taken++;
+                        Log.Msg($"[test] fillapron: {potion.name}#{potion.Uid} -> {ok} ({(picker.HasHandRoom ? "hand room" : picker.HasApronRoom ? "apron room" : "full")})");
+                    }
+                    break;
+                }
                 case "grabuid":
                 {
                     // grabuid <uid>: HeroPotionPicker.Grab called directly (physical-grab research)
@@ -381,6 +422,52 @@ namespace PotionVR.Test
                 }
                 case "cameras":
                     Diagnostics.DumpCameras();
+                    break;
+                case "vrsettings":
+                    // vrsettings: the VR settings panel and its values
+                    Log.Msg("[test] vrsettings " + PotionVR.UI.VRSettingsPanel.Describe());
+                    break;
+                case "vrpoint":
+                {
+                    // vrpoint <left|right> <entry|setting id> [-1|1]: point that hand's laser at the VR settings entry or a row's arrow
+                    var dir = a.Length > 3 ? int.Parse(a[3]) : 1;
+                    var ui = PotionVR.UI.VRMenus.UiCamera;
+                    if (ui == null || !PotionVR.UI.VRSettingsPanel.TryGetButton(a[2], dir, out var target)) { Fail($"vrpoint: {a[2]} not shown"); break; }
+                    var hs = a[1] == "left" ? VRInput.SimLeft : VRInput.SimRight;
+                    var from = ui.ToWorld(hs.AimPosition);
+                    var rot = Quaternion.Inverse(ui.ToWorld(Quaternion.identity)) * Quaternion.LookRotation((target - from).normalized, Vector3.up);
+                    Hand(a[1], (ref HandState h) => { h.Tracked = true; h.AimRotation = rot; });
+                    Log.Msg($"[test] vrpoint {a[1]} {a[2]} {dir}: {target} ({(target - from).magnitude:F2} m)");
+                    break;
+                }
+                case "vessels":
+                {
+                    // vessels: neck point and mesh top of the nearest loose bottle and beaker (pour-over geometry)
+                    var sb = new System.Text.StringBuilder("[test] vessels");
+                    var seen = new HashSet<string>();
+                    foreach (var p in UnityEngine.Object.FindObjectsByType<Il2CppCodeBase.Components.Potions.PotionFacade>(FindObjectsSortMode.None))
+                    {
+                        if (p == null || p.IsViewModel || !seen.Add(p.name))
+                            continue;
+                        var top = float.MinValue;
+                        foreach (var mf in p.GetComponentsInChildren<MeshFilter>(true))
+                        {
+                            if (mf.sharedMesh == null) continue;
+                            var b = mf.sharedMesh.bounds;
+                            for (var k = 0; k < 8; k++)
+                            {
+                                var c = new Vector3((k & 1) != 0 ? b.max.x : b.min.x, (k & 2) != 0 ? b.max.y : b.min.y, (k & 4) != 0 ? b.max.z : b.min.z);
+                                top = Mathf.Max(top, p.transform.InverseTransformPoint(mf.transform.TransformPoint(c)).y);
+                            }
+                        }
+                        sb.Append($"\n  {p.name}#{p.Uid}: neck {p.NeckLocalOffset} mesh top {top:F3} (local), lossy scale {p.transform.lossyScale.x:F3}, neck transform {(p.Neck != null ? p.transform.InverseTransformPoint(p.Neck.position).ToString() : "-")}");
+                    }
+                    Log.Msg(sb.ToString());
+                    break;
+                }
+                case "highlight":
+                    // highlight: the outline requests (per context) on the bottles the game or the hands highlight
+                    Log.Msg("[test] highlight " + PotionVR.Hands.HandHighlight.Describe());
                     break;
                 case "state":
                     State();
@@ -715,6 +802,8 @@ namespace PotionVR.Test
                 "beltdrop" => PotionVR.Hands.PotionBelt.S.Drop.ToString("F2", System.Globalization.CultureInfo.InvariantCulture),
                 "xrdevices" => PotionVR.Input.XRDeviceGuard.EnabledCount() == 0 ? "disabled" : "enabled",
                 "duck" => VRRig.DuckOffset > 0.3f ? "down" : "up",
+                "aimhand" => PotionVR.Hands.ControllerAim.AimRight ? "right" : "left",
+                "selected" => PotionVR.Hands.AimTracker.Data != null ? PotionVR.Hands.AimTracker.Data.SelectedIndex.Value.ToString() : "?",
                 "recenters" => VRRig.RecenterCount.ToString(),
                 _ => "?",
             };

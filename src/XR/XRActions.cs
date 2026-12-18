@@ -68,10 +68,11 @@ namespace PotionVR.XR
                     Both("thumbstick", OpenXRNative.ActionType.Axis2D, "Primary2DAxis", "/input/thumbstick"),
                     Both("grip", OpenXRNative.ActionType.Axis1D, "Grip", "/input/squeeze/value"),
                     Both("gripPressed", OpenXRNative.ActionType.Binary, "GripButton", "/input/squeeze/value"),
-                    // Index has no menu button: the left B doubles as menu.
-                    A("menu", OpenXRNative.ActionType.Binary, "MenuButton", "/input/b/click", null),
+                    // Index has no menu button or X/Y: left A / B are X / Y, and pressing the left trackpad down
+                    // (it has no click, only force; a boolean action on it gets the runtime's threshold) is menu.
+                    A("menu", OpenXRNative.ActionType.Binary, "MenuButton", "/input/trackpad/force", null),
                     Both("primaryButton", OpenXRNative.ActionType.Binary, "PrimaryButton", "/input/a/click"),
-                    A("secondaryButton", OpenXRNative.ActionType.Binary, "SecondaryButton", null, "/input/b/click"),
+                    Both("secondaryButton", OpenXRNative.ActionType.Binary, "SecondaryButton", "/input/b/click"),
                     Both("trigger", OpenXRNative.ActionType.Axis1D, "Trigger", "/input/trigger/value"),
                     Both("triggerPressed", OpenXRNative.ActionType.Binary, "TriggerButton", "/input/trigger/click"),
                     Both("thumbstickClicked", OpenXRNative.ActionType.Binary, "Primary2DAxisClick", "/input/thumbstick/click"),

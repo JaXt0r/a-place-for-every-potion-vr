@@ -26,23 +26,34 @@ through OpenXR, using [MelonLoader](https://github.com/LavaGang/MelonLoader).
 
 **Done (Tier 2):**
 
-- Laser pointer for the world-locked menus (point with the right controller, click with the trigger).
-- Aiming with the right controller: grabbing, shelving and pouring at a distance follow where the controller
-  points, walking still follows your head.
+- A laser on both hands, for the world-locked menus and in the lab: the hand whose trigger moved last aims (its
+  laser is the bright one), its trigger clicks or interacts there. Grabbing, shelving and pouring at a distance
+  follow that hand, walking still follows your head.
 - **The potion belt** (default, `HandMode = belt`): the bottles you carry hang at your waist. Take one out with
   either hand by closing the grip on it, let go to hang it back.
   - Tilt a bottle over the bottle in your other hand to pour into it (the game's own pour: only the same essence,
-    or into an empty bottle; a refused pour gives a double buzz).
+    or into an empty bottle or beaker; a refused pour, e.g. into a full one, gives a double buzz). Apron bottles pour
+    too (the game's bottle-to-bottle pour).
+  - Each empty hand outlines the bottle its grip would take now (the one under the hand, else the one its laser
+    points at), both hands at once, in the game's own highlight colour.
   - Tilt a bottle towards a vat or a shelved bottle to pour there.
   - Let go of a bottle next to a free shelf slot to shelve it; let go during a fast swing to throw it; let go near
     the belt to hang it back; let go anywhere else and it falls, or floats onto the table or floor right below.
   - Physical grabbing: close an empty hand on a bottle in the world (a shelf, the floor, the pile) and it is in your
     hand, whatever you look at. A dot shows where each hand grabs and lights up (with a light buzz) when a bottle is
     in reach.
-  - Duck (pull the left trigger, pull again to stand up) to reach the floor without bending down.
+  - Close an empty hand while its laser points at a bottle (up to 3.5 m): the bottle comes to the hand.
+  - Pull the trigger of a hand holding a bottle with its laser on a table or the floor: the bottle is set down there;
+    on a free slot: it is shelved there.
+  - Duck (press B, press again to stand up) to reach the floor without bending down.
 - With `HandMode = row` the game's bottle row follows the left hand instead, as before: tilt the left hand to
   pour, flick it to throw.
 - Haptics: aim on a new target, a bottle entering or leaving the hand, snap turn, menu clicks, pours.
+- **VR settings in the game:** a "VR" entry next to Settings in the main menu and the pause menu opens a window with
+  the settings worth changing while playing (belt height and distance, bottle size, turning, duck, outlines, hand
+  dots, vibration, left-handed, monitor view, debug log). Point at the arrows and pull the trigger; each change
+  applies at once and is saved to the settings file. The entry and window are copies of the game's own, built the
+  way the co-op mod builds its menu.
 
 Every change to the game goes through the game's own actions (grab, shelve, select, raise, pour, drop), so reach,
 capacity and essence rules apply, and the co-op mod sees the same events as with a gamepad.
@@ -52,10 +63,12 @@ capacity and essence rules apply, and the co-op mod sees the same events as with
 The full button mapping for Quest and Index controllers, and the hand gestures, are in **[CONTROLS.md](CONTROLS.md)**.
 In short (right-handed):
 
-- Left stick: move, click to sprint. Right stick: turn (left/right) and choose bottles (up/down).
-- Right trigger: grab / place where the laser points, click in menus. Grips: hold bottles.
-- Left trigger: duck (toggle). A: jump, B: drop, X: undo, Y: skills board, menu: pause.
-- Hold the right stick click for 1 s: recenter.
+- Left stick: move, click to sprint. Right stick: turn (left/right), undo (down).
+- Either trigger: grab into the inventory / place / interact where that hand's laser points, click in menus.
+- Either grip: grab into that hand (what it touches, else what its laser points at); let go to drop, shelve or hang
+  back on the belt.
+- X / Y: previous / next bottle. A: jump, B: duck (toggle; cancel in menus), menu: pause.
+- Tap the right stick click: skills board (right stick up / down zooms there). Hold it 1 s: recenter.
 
 ## Requirements
 
@@ -114,7 +127,7 @@ In short (right-handed):
 ## Settings
 
 All settings live in `<game>/UserData/MelonPreferences.cfg`, section `[PotionVR]` (written on first start, with a
-comment per key). **The file is re-read while the game runs:** edit and save it, and within about a second the log
+comment per key). The most used ones can also be changed in the game: **VR** in the main menu or the pause menu. **The file is re-read while the game runs:** edit and save it, and within about a second the log
 shows `settings reloaded: <key>=<value>, ...` and the new values apply. No restart is needed, except for `Enabled` and
 `Runtime`. Values out of range are clamped.
 
@@ -137,7 +150,7 @@ shows `settings reloaded: <key>=<value>, ...` and the new values apply. No resta
 | `MenuDistance` | `1.6` | Distance of the menu panels in metres (applies the next time a menu opens). |
 | `MenuWidth` | `1.9` | Width of the menu panels in metres (applies the next time a menu opens). |
 | **Belt** | | |
-| `BeltBelowHead` | `0.28` | Belt height below the eyes in metres, measured from the headset, so it stays at your waist when you crouch or duck. Smaller: higher. |
+| `BeltBelowHead` | `0.40` | Belt height below the eyes in metres, measured from the headset, so it stays at your waist when you crouch or duck. Smaller: higher. |
 | `BeltForward` | `0.42` | Belt distance in front of the body in metres. |
 | `BeltSpacing` | `0.14` | Distance between bottles on the belt in metres. |
 | `BeltCurve` | `0.8` | How much the belt curves around the body (0: straight). |
@@ -146,6 +159,7 @@ shows `settings reloaded: <key>=<value>, ...` and the new values apply. No resta
 | `BeltReturnRadius` | `0.25` | Letting go of a bottle within this distance of the belt (m) hangs it back on the belt. |
 | `LetGo` | `"drop"` | Letting go away from the belt and any free shelf slot: `drop` (it falls, or floats onto the surface right below), `belt` (back to the belt). |
 | `HandMarkers` | `true` | Show a dot where each empty hand grabs; it lights up when a bottle is in reach. |
+| `HandHighlight` | `true` | Outline the bottle each empty hand would grab (under the hand, else at its laser). |
 | **Bottles in the hand** | | |
 | `BottleScale` | `1` | Size of bottles on the belt and in the hands (1: as on the shelves). |
 | `BottleOffsetX` / `Y` / `Z` | `0` / `-0.06` / `0` | Bottle position relative to the grip in metres (right, up along the fist, forward). |
@@ -158,8 +172,8 @@ shows `settings reloaded: <key>=<value>, ...` and the new values apply. No resta
 | `ShelveRadius` | `0.15` | Letting go next to a free shelf slot within this distance shelves the bottle (m). |
 | `ThrowSpeed` | `1.8` | Letting go while the hand moves faster than this (m/s) throws. |
 | **Ducking, feedback, spectator** | | |
-| `DuckHeight` | `0.7` | How far the view goes down while ducking (left trigger), in metres. |
-| `DuckToggle` | `true` | `true`: pull the left trigger to duck, pull again to stand up. `false`: duck while it is held. |
+| `DuckHeight` | `0.7` | How far the view goes down while ducking (B), in metres. |
+| `DuckToggle` | `true` | `true`: press B to duck, press again to stand up. `false`: duck while it is held. |
 | `DuckSeconds` | `0.15` | Time to duck down or stand up. |
 | `HapticStrength` | `1` | Vibration strength (0: off, up to 2). |
 | `SpectatorFov` | `75` | `DesktopView = spectator`: field of view in degrees. |
@@ -312,6 +326,8 @@ Script commands (one per line, `#` starts a comment; angles in degrees):
 | `belt` | Log what the belt and each hand hold, and the belt bottle positions. |
 | `handbelt left\|right I [DX DY DZ]` | Put a hand on belt bottle I. |
 | `handat left\|right potion\|shelved\|freeslot\|slot\|vat\|uidN [N] [DY]` | Put a hand on a world target. |
+| `pointat left\|right potion\|shelved\|freeslot\|slot\|vat\|uidN [N]` | Turn that hand's laser onto a world target (the hand stays put). |
+| `padtap BUTTON [SECONDS]` | Press a game gamepad button directly (`East` = Drop, which has no VR button). |
 | `pourover left\|right` | Hold that hand's bottle tilted over the other hand's bottle. |
 | `tilt left\|right DEGREES` | Roll a hand about its aim direction. |
 | `expect lefthand=\|righthand=empty\|full`, `held=N`, `raised=`, `thrown=`, `aim=` | More checks. |
@@ -322,19 +338,22 @@ Script commands (one per line, `#` starts a comment; angles in degrees):
 | `debuginput 0\|1`, `desktopview mirror\|spectator\|off` | Switch these settings for the run. |
 | `setpref KEY VALUE` | Edit `MelonPreferences.cfg` like a player would (exercises the hot reload). |
 | `uidump` | Log the UI under the pointer, the Input System devices and the control scheme. |
+| `expect aimhand=left\|right`, `selected=N` | The aiming hand; the game's selected bottle index. |
 | `expect window=NAME`, `duck=down\|up`, `recenters=N`, `xrdevices=disabled`, `beltdrop=M`, `setting:KEY=VALUE` | More checks. |
 | `quit` | Log the failure count and quit the game. |
 
 Example scripts: `tests/scripts/smoke.txt` (XR starts, menu renders in both eyes), `lab.txt` (continue the save,
 look, turn, walk, pause), `move.txt`, `menu_real.txt` and `lab_real.txt` (real-controller conventions: noise, grip
 and aim poses apart, trigger click in the main menu, aim straight down, duck with a clicking stick, belt at 45°, hot
-reload, desktop views).
+reload, desktop views), `controls.txt` (the button layout: undo, skills board tap and zoom, duck on B, the left
+trigger's laser, laser pull into the hand, X / Y, set down and shelve with the trigger, pause).
 
 ## Co-op mod compatibility
 
 The [co-op mod](https://github.com/csermet/A-Place-for-Every-Potion-Coop-Mod) and this mod can be installed
-together. The only game method both patch is `GameStateMachine.Enter`, where both only add a postfix, and the
-co-op mod reads nothing this mod overrides in a harmful way. Known limits:
+together. Both patch `GameStateMachine.Enter` (postfixes) and `BaseButton.UpImpl` (prefixes that only act on each
+mod's own menu buttons: the co-op entry and the VR entry sit side by side), and the co-op mod reads nothing this mod
+overrides in a harmful way. Known limits:
 
 - **Your pose is shared correctly.** The co-op mod sends the hero position and `HeroLook` yaw/pitch; this mod
   sets those from the headset, so the other player sees where you look. Leaning (room-scale head movement) and

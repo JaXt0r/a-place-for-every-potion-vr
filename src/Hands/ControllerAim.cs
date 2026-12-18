@@ -9,7 +9,7 @@ using UnityEngine;
 namespace PotionVR.Hands
 {
     /// <summary>
-    /// Aim with the main controller. The game resolves its targets (grab, shelve, pour, drop point) from the view:
+    /// Aim with a controller: the one whose trigger moved last (or the one tilting a bottle). The game resolves its targets (grab, shelve, pour, drop point) from the view:
     /// while its aim sensor and potion picker run, the hero's eye and the main camera are moved onto the controller's
     /// aim pose, and put back right after. Everything else (walking, the co-op mod's GetCameraForward calls, rendering)
     /// keeps the head pose.
@@ -26,8 +26,13 @@ namespace PotionVR.Hands
         static Vector3 _overridePos;
         static Quaternion _overrideRot;
 
-        /// <summary>Aim from this hand instead of the main one (the hand tilting a bottle); null: the main hand.</summary>
+        /// <summary>Aim from this hand instead of the trigger hand (the hand tilting a bottle); null: the trigger hand.</summary>
         public static bool? AimHandRight;
+        /// <summary>The hand whose trigger moved last (set every frame by the control mapping).</summary>
+        public static bool TriggerAimRight = true;
+
+        /// <summary>The hand the game aims from now.</summary>
+        public static bool AimRight => AimHandRight ?? TriggerAimRight;
 
         public static void SetOverride(Vector3 origin, Quaternion rotation)
         {
@@ -45,8 +50,7 @@ namespace PotionVR.Hands
                 rotation = _overrideRot;
                 return true;
             }
-            var right = AimHandRight ?? !Settings.Mapper.LeftHanded;
-            var hand = right ? VRInput.Right : VRInput.Left;
+            var hand = AimRight ? VRInput.Right : VRInput.Left;
             if (!VRMod.Active || !VRRig.DrivesHero || !hand.Tracked)
             {
                 origin = default;

@@ -52,8 +52,9 @@ namespace PotionVR
                     XRDeviceGuard.Tick(Time.unscaledTime);
                     VRRig.Resolve();
                     VRMenus.Tick();
-                    VRPointer.Tick();
+                    VRSettingsPanel.Tick();
                     MapControls();
+                    VRPointer.Tick();
                     VRCanvases.Tick();
                     Hands.Crosshair.Tick(Time.unscaledTime);
                     DesktopView.Tick();
@@ -86,6 +87,7 @@ namespace PotionVR
             HandCamera.Forget();
             Hands.HandView.Forget();
             Hands.PotionBelt.Forget();
+            VRSettingsPanel.ForgetScene();
             _duck.Reset();
             VRRig.DuckOffset = 0f;
             VRRig.Forget();
@@ -160,27 +162,52 @@ namespace PotionVR
             catch (Exception e) { Log.Error($"before render: {e}"); }
         }
 
+        bool _interactWas, _dropInstead;
+
+        /// <summary>Game gamepad buttons the test harness holds down (actions without a VR button, like Drop).</summary>
+        internal static PadButton TestButtons;
+
         void MapControls()
         {
-            var main = Settings.Mapper.LeftHanded ? VRInput.Left : VRInput.Right;
-            var off = Settings.Mapper.LeftHanded ? VRInput.Right : VRInput.Left;
+            var mainRight = !Settings.Mapper.LeftHanded;
+            var main = mainRight ? VRInput.Right : VRInput.Left;
+            var off = mainRight ? VRInput.Left : VRInput.Right;
             var mainPad = ToPad(main);
-            if (VRPointer.Active)
-                mainPad.Trigger = 0f; // the trigger clicks with the laser pointer in menus
-            // The off-hand trigger ducks (toggle or hold, setting DuckToggle); the main stick's Y selects bottles.
             var gameplay = GameState.InGameplay && VRRig.InLevel;
+            var context = gameplay ? PadContext.Gameplay
+                : GameState.Current == Il2Cpp.eGameState.Skills ? PadContext.SkillsBoard : PadContext.Menu;
+
+            // B ducks in the lab (toggle or hold, setting DuckToggle); in menus it is Cancel (the mapper).
             var duckable = gameplay && VRRig.DrivesHero;
-            var offTrigger = (Settings.Mapper.LeftHanded ? VRInput.Right : VRInput.Left).Trigger;
             _duck.Height = Settings.DuckHeight;
             _duck.Seconds = Settings.DuckSeconds;
             _duck.Toggle = Settings.DuckToggle;
             var duckWas = _duck.Held;
-            VRRig.DuckOffset = _duck.Update(offTrigger, duckable, Time.unscaledDeltaTime);
+            VRRig.DuckOffset = _duck.Update(main.Secondary ? 1f : 0f, duckable, Time.unscaledDeltaTime);
             if (_duck.Held != duckWas && Settings.DebugInput)
-                Log.Msg($"input: duck {(_duck.Held ? "down" : "up")} (off-hand trigger {offTrigger:F2}, {(_duck.Toggle ? "toggle" : "hold")}, {Settings.DuckHeight:F2} m)");
+                Log.Msg($"input: duck {(_duck.Held ? "down" : "up")} (B, {(_duck.Toggle ? "toggle" : "hold")}, {Settings.DuckHeight:F2} m)");
+
             if (gameplay && Hands.PotionBelt.Enabled)
                 mainPad.Grip = 0f; // belt: the grips hold bottles; raising is the tilt's job
-            var pad = _mapper.Map(mainPad, ToPad(off), gameplay, Time.unscaledDeltaTime);
+            var pad = _mapper.Map(mainPad, ToPad(off), context, Time.unscaledDeltaTime);
+
+            // The hand whose trigger moved last aims: its laser is the live one, in the lab and in menus.
+            var aimRight = pad.AimMain == mainRight;
+            Hands.ControllerAim.TriggerAimRight = aimRight;
+            VRPointer.SetHand(aimRight, pad.Interact);
+            if (VRPointer.Active)
+                pad.Buttons &= ~PadButton.West; // the trigger clicks with the laser pointer in menus
+            else if (pad.Interact)
+            {
+                // Belt: the trigger acts with the bottle in that hand (selected first); aimed at a table or the
+                // floor it sets that bottle down there (the game's Drop at the aim point).
+                if (!_interactWas)
+                    _dropInstead = gameplay && Hands.PotionBelt.TriggerPress(aimRight);
+                if (_dropInstead)
+                    pad.Buttons = (pad.Buttons & ~PadButton.West) | PadButton.East;
+            }
+            _interactWas = pad.Interact;
+
             Hands.PotionBelt.Tick(ref pad, Time.unscaledDeltaTime);
             Hands.HandGestures.Apply(ref pad, Time.unscaledDeltaTime);
             if (pad.Turn != 0f)
@@ -191,6 +218,9 @@ namespace PotionVR
             }
             if (pad.Recenter)
                 VRRig.RequestRecenter("button");
+            if (Settings.DebugInput && (pad.Buttons & (PadButton.North | PadButton.Select | PadButton.LeftShoulder | PadButton.RightShoulder)) != 0)
+                Log.Msg($"input: buttons {pad.Buttons} ({context})");
+            pad.Buttons |= TestButtons;
             VirtualGamepad.Send(pad);
         }
 

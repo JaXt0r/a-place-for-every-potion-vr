@@ -24,8 +24,8 @@ expect state=Playing
 wait 1
 uidump
 screenshot l_hud_after
-# skills board (Y)
-tap left secondary
+# skills board (tap the right stick click)
+tap right stick
 wait 2
 state
 uidump
@@ -33,7 +33,7 @@ screenshot l_skills
 hand right 0.2 1.3 0.3 0 -20 0
 wait 0.5
 screenshot l_skills_point
-tap left secondary
+tap right stick
 wait 1.5
 state
 screenshot l_after_skills

@@ -53,7 +53,7 @@ namespace PotionVR.Hands
             AimTracker.Changed += () =>
             {
                 if (AimTracker.Target != eAimTarget.None && AimTracker.Target != eAimTarget.DropSurface)
-                    VRInput.Haptic(MainIsRight, 0.15f, 0.02f);
+                    VRInput.Haptic(ControllerAim.AimRight, 0.15f, 0.02f);
             };
             AimTracker.HeldChanged += (before, after) =>
             {
@@ -160,7 +160,13 @@ namespace PotionVR.Hands
                 _handPoured = false;
             else if (over != null && !_handPoured)
             {
-                if (raisedPotion == potion)
+                if (!PotionBelt.InHandRow(potion) || !PotionBelt.InHandRow(over))
+                {
+                    // An apron bottle: the game cannot raise it, so pour straight away (the game's bottle-to-bottle pour).
+                    _handPoured = true;
+                    PotionBelt.PourIntoOtherHand(potion, over, right);
+                }
+                else if (raisedPotion == potion)
                 {
                     _handPoured = true;
                     PotionBelt.PourIntoOtherHand(potion, over, right);

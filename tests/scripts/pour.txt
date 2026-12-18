@@ -10,9 +10,7 @@ wait 3
 aimdebug 1
 hand left -0.2 1.3 0.35 -10 0 0
 # select held[0], the Swiftness bottle 1/4
-stick right 0 1
-wait 0.3
-stick right 0 0
+tap left secondary
 wait 0.6
 mech 0
 # 1) into the shelved Swiftness beaker 3/4

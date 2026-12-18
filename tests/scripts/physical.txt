@@ -9,7 +9,7 @@ debuginput 1
 hand left -0.25 1.0 0.3 0 0 0
 hand right 0.25 1.0 0.3 0 0 0
 # room in the hand row: drop the selected bottle
-tap right secondary
+padtap East
 wait 1.5
 heldbase
 mech 0

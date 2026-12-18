@@ -20,7 +20,7 @@ namespace PotionVR
         static MelonPreferences_Entry<bool> _enabled, _leftHanded, _debugInput, _gameCrosshair;
         static MelonPreferences_Entry<string> _runtime, _testScript, _handMode, _desktopView;
         // Turning
-        static MelonPreferences_Entry<bool> _snapTurn, _duckToggle, _handMarkers;
+        static MelonPreferences_Entry<bool> _snapTurn, _duckToggle, _handMarkers, _handHighlight;
         static MelonPreferences_Entry<double> _snapDegrees, _smoothSpeed;
         // Menus
         static MelonPreferences_Entry<double> _menuDistance, _menuWidth;
@@ -62,6 +62,7 @@ namespace PotionVR
         /// <summary>"drop": letting go away from the belt sets the bottle down or lets it fall. "belt": it goes back to the belt.</summary>
         public static string LetGo => (_letGo.Value ?? "drop").Trim().ToLowerInvariant();
         public static bool HandMarkers => _handMarkers.Value;
+        public static bool HandHighlight => _handHighlight.Value;
         public static float BeltReturnRadius => Math.Max(0.05f, F(_beltReturnRadius));
         public static float GripPitch => F(_gripPitch);
         public static float TiltPourDegrees => F(_tiltPour);
@@ -97,13 +98,14 @@ namespace PotionVR
             _menuDistance = E("MenuDistance", 1.6, "Distance of menu panels in metres (applies the next time a menu opens)");
             _menuWidth = E("MenuWidth", 1.9, "Width of menu panels in metres (applies the next time a menu opens)");
 
-            _beltBelowHead = E("BeltBelowHead", 0.28, "Belt height below the eyes in metres (smaller: higher)");
+            _beltBelowHead = E("BeltBelowHead", 0.40, "Belt height below the eyes in metres (smaller: higher)");
             _beltForward = E("BeltForward", 0.42, "Belt distance in front of the body in metres");
             _beltSpacing = E("BeltSpacing", 0.14, "Distance between bottles on the belt in metres");
             _beltCurve = E("BeltCurve", 0.8, "How much the belt curves around the body (0: straight)");
             _beltFollow = E("BeltFollowDegrees", 30.0, "The belt turns with the body once the head looks more than this many degrees away");
             _beltReturnRadius = E("BeltReturnRadius", 0.25, "Letting go of a bottle within this distance of the belt (metres) hangs it back on the belt");
             _handMarkers = E("HandMarkers", true, "Show a small dot where each empty hand grabs; it lights up when a bottle is in reach");
+            _handHighlight = E("HandHighlight", true, "Outline the bottle each empty hand would grab (the one under the hand, else the one its laser points at)");
             _letGo = E("LetGo", "drop", "Letting go of a bottle away from the belt and any free shelf slot: drop (set down on the surface below, or it falls), belt (back to the belt)");
             _takeRadius = E("BeltTakeRadius", 0.12, "A closing hand takes a belt bottle within this distance (metres)");
 
@@ -120,8 +122,8 @@ namespace PotionVR
             _shelveRadius = E("ShelveRadius", 0.15, "Letting go next to a free shelf slot within this distance shelves the bottle (metres)");
             _throwSpeed = E("ThrowSpeed", 1.8, "Letting go while the hand moves faster than this (m/s) throws the bottle");
 
-            _duckHeight = E("DuckHeight", 0.7, "How far the view goes down while ducking (off-hand trigger), metres");
-            _duckToggle = E("DuckToggle", true, "true: pull the off-hand trigger to duck, pull again to stand up. false: duck while it is held");
+            _duckHeight = E("DuckHeight", 0.7, "How far the view goes down while ducking (B), metres");
+            _duckToggle = E("DuckToggle", true, "true: press B to duck, press again to stand up. false: duck while B is held");
             _duckSeconds = E("DuckSeconds", 0.15, "Time to duck down or stand up, seconds");
             _hapticStrength = E("HapticStrength", 1.0, "Vibration strength (0: off, 1: normal, up to 2)");
             _spectatorFov = E("SpectatorFov", 75.0, "DesktopView = spectator: field of view in degrees");
@@ -217,6 +219,38 @@ namespace PotionVR
                 if (string.Equals(e.Identifier, id, StringComparison.OrdinalIgnoreCase))
                     return Convert.ToString(e.BoxedValue, System.Globalization.CultureInfo.InvariantCulture);
             return "?";
+        }
+
+        /// <summary>
+        /// Change a setting from inside the game (the VR settings panel): applies at once and is saved to the file. The
+        /// hot reload does not report it again.
+        /// </summary>
+        public static void Set(string id, object value)
+        {
+            foreach (var e in _all)
+            {
+                if (!string.Equals(e.Identifier, id, StringComparison.OrdinalIgnoreCase))
+                    continue;
+                e.BoxedValue = value;
+                Apply();
+                try { _cat.SaveToFile(false); }
+                catch (Exception ex) { Log.Warn($"settings: saving failed: {ex.Message}"); }
+                _mtime = MTime();
+                _snapshot = Snapshot();
+                Log.Msg($"settings: {e.Identifier} = {Get(e.Identifier)} (VR settings panel)");
+                Changed?.Invoke();
+                return;
+            }
+            Log.Warn($"settings: no setting {id}");
+        }
+
+        /// <summary>A setting's current value (the VR settings panel).</summary>
+        public static object Value(string id)
+        {
+            foreach (var e in _all)
+                if (string.Equals(e.Identifier, id, StringComparison.OrdinalIgnoreCase))
+                    return e.BoxedValue;
+            return null;
         }
 
         /// <summary>Tests: edit the settings file like a player would (the hot reload then picks it up).</summary>

@@ -18,25 +18,25 @@ These are fixed in the simulator but not yet confirmed on a real headset:
 - [ ] Laser and bottles in the hand in the right place when looking down (the hand camera now follows the headset)
 - [ ] Bottles in the hand stand along the fist (`GripPitch = 90`); tilting to pour feels right
 - [ ] Bottles in the hand and the laser hidden behind shelves and walls (depth-tested now)
-- [ ] Belt position: 0.28 m below and 0.42 m ahead of the eyes, bottles 0.14 m apart
-- [ ] Duck with the left trigger (toggle)
+- [ ] Belt position: 0.40 m below and 0.42 m ahead of the eyes, bottles 0.14 m apart (tunable in the VR menu)
+- [ ] Both hands outline the bottle their grip would take (floor, shelves, at the laser); the grip takes that one
+- [ ] The VR entry and window in the main and pause menu, clicked with the laser
+- [ ] Pouring into a beaker held in the other hand (the pour-over now uses the game's neck point, 0.27 m above the
+      pivot, instead of 0.13 m)
+- [ ] Pouring with an apron bottle (the game's bottle-to-bottle pour; the test save has no apron yet)
 - [ ] A stick pushed down hard enough to click neither ducks nor recenters
+- [ ] The controls rework ([CONTROLS.md](CONTROLS.md#layout)): both lasers, the aim following the trigger hand
+      (bright and faint laser), X / Y, undo on the stick, the skills board tap, duck on B, the laser pull into the
+      hand (aim assist), set down and shelve with the trigger
 
-### Controls rework
+### Controls rework: open
 
-The planned layout, its controller map and the decisions behind it are in [CONTROLS.md](CONTROLS.md#planned-layout).
-
-- [ ] A laser on both hands; each trigger interacts and clicks menus at its own laser
-- [ ] Grip pulls the bottle the laser points at into that hand when the hand touches none (remote grab into the hand)
-- [ ] Duck moves to B (toggle); B stays Cancel in menus
-- [ ] Previous / next bottle on X / Y (Index: left A / B; Index pause on the left trackpad click)
-- [ ] Skills board on a tap of the right stick click; held 1 s still recenters
-- [ ] Undo on the right stick down
-- [ ] Skills board zoom in / out on the right stick up / down (now the right grip zooms in, nothing zooms out)
-- [ ] Drop: trigger at a table or the floor sets the hand's bottle down there; at nothing it does nothing
-- [ ] Trigger on a free slot shelves the hand's own bottle, else the selected one
-- [ ] Row mode keeps the grip for raise / pour
-- [ ] Update the "Current layout" tables in CONTROLS.md and the README summary once built
+- [ ] Skills board zoom on the right stick up / down: the stick sends the game's zoom triggers on the board, but the
+      test could not show a zoom change (its first screenshot is taken while the board fades in)
+- [ ] Index controllers: left A / B as X / Y and the left trackpad press as pause are bound but untried (no Index here)
+- [ ] A bottle pulled in with the laser appears in the hand at once; a short flight to the hand would read better
+- [ ] `pointer_lab.txt` clicks "Resume" at a fixed angle; with the co-op mod's button at the top of the pause menu it
+      hits that button instead. Aim it at the button by name, or start the test without the co-op mod
 
 ### Bugs and limits
 
@@ -45,7 +45,8 @@ The planned layout, its controller map and the decisions behind it are in [CONTR
       turned off. The scene is darker than on a monitor, with no bloom or colour grading.
 - [ ] **Floor height is not calibrated.** The game's eye is at 1.82 m, so floor bottles need `DuckHeight` or a little
       bending.
-- [ ] **Apron bottles** can be taken, shelved and put down by hand, but not poured.
+- [ ] **Apron bottles** pour hand to hand only through the game's bottle-to-bottle pour (untested: the test save has no
+      apron); tilting an apron bottle towards a vat or a shelved bottle does nothing.
 - [ ] **Undo (X) after hand grabs and let-goes is untested**: they call the game's grab and release directly, which
       may not record an undo step the way the aimed Interact does.
 - [ ] **Hands don't push things**: a hand only grabs; it does not knock or push bottles.
@@ -110,6 +111,30 @@ The planned layout, its controller map and the decisions behind it are in [CONTR
       selects the previous bottle again
 - [x] Button mapping documented in [CONTROLS.md](CONTROLS.md)
 - [x] One log line per controller shows whether the runtime gives an aim pose and how it sits against the hand
+
+### Fixed after the third real-headset session
+
+- [x] Only one hand's laser highlighted a bottle (the game's own focus follows the aiming hand): each empty hand now
+      outlines its grab target with the game's focus outline
+- [x] Hand-to-hand pours missed: the mouth was taken 0.13 m above the bottle's pivot, the game's neck is at 0.27 m
+- [x] Apron bottles could not be poured hand to hand (the game's hand-slot pour only knows the hand row)
+- [x] Belt too high: 0.40 m below the eyes (was 0.28)
+- [x] VR settings in the game: a VR entry in the main and pause menu (modelled on the co-op mod's menu entry)
+
+### Controls rework
+
+- [x] Every game action documented with its keyboard, gamepad and VR control, and a Quest 2 controller map
+      ([CONTROLS.md](CONTROLS.md))
+- [x] A laser on both hands; the hand whose trigger moved last aims, its trigger interacts or clicks menus there (the
+      click waits two frames when the aim just changed hands)
+- [x] An empty grip on nothing pulls the bottle its laser points at into that hand (up to 3.5 m, aim assist 5 cm or
+      2.5°, the player's own body ignored)
+- [x] A trigger with a bottle in that hand acts with that bottle: set down at a table or the floor (the game's Drop
+      at the laser), shelved at a free slot; a trigger at nothing does nothing
+- [x] X / Y: previous / next bottle; right stick down: undo; tap the right stick click: skills board (on release, not
+      when held or pushed); B: duck (Cancel in menus)
+- [x] Index: left B is Y now, the left trackpad press pauses
+- [x] Test script `controls.txt`; harness `pointat`, `padtap`, `expect aimhand=` / `selected=`
 
 ### Physical grabbing
 

@@ -1,0 +1,72 @@
+# In the lab: the VR entry in the pause menu, both hands outline the bottle their grip would take and the grip takes
+# it, a hand-to-hand pour logs the vessels' mouth positions. Changes the save: back it up first and restore afterwards.
+debuginput 1
+head 0 1.6 0 0 0 0
+wait 12
+tap right primary
+waitstate Playing 90
+wait 3
+vessels
+hand left -0.2 1.3 0.3 0 0 0
+hand right 0.2 1.3 0.3 0 0 0
+# pause menu: the entry is there too, and opens the window
+tap left menu
+wait 1.5
+vrsettings
+screenshot vm_pause
+vrpoint right entry
+wait 0.5
+tap right trigger 0.2
+wait 1.5
+vrsettings
+screenshot vm_pause_window
+tap right secondary
+wait 1.0
+tap left menu
+wait 1.5
+state
+# both hands outline what they would grab: the two nearest floor bottles, one per laser
+hand left -0.25 1.0 0.3 0 0 0
+hand right 0.25 1.0 0.3 0 0 0
+padtap East
+wait 1.5
+belt
+walkto potion 0 1.0 20
+wait 0.5
+head 0 1.6 0 35 0 0
+hand left -0.2 1.2 0.3 0 0 0
+hand right 0.2 1.2 0.3 0 0 0
+pointat left potion 0
+pointat right potion 1
+wait 0.5
+highlight
+screenshot vm_two_outlines
+# the right grip takes the right hand's bottle
+grip right 1
+wait 1
+belt
+highlight
+grip right 0
+wait 0.5
+# pour a hand bottle over another: the mouth positions are logged (beakers vs bottles)
+handbelt left 0
+wait 0.3
+grip left 1
+wait 0.3
+handbelt right 1
+wait 0.3
+grip right 1
+wait 0.3
+hand left -0.12 1.2 0.35 -10 0 0
+hand right 0.12 1.25 0.35 -10 0 0
+wait 0.3
+pourover right
+wait 3
+belt
+hand right 0.12 1.25 0.35 -10 0 0
+wait 1
+grip left 0
+grip right 0
+wait 0.5
+belt
+quit

@@ -176,10 +176,10 @@ namespace PotionVR.Tests
             Play(m);
             Assert.Equal(30f, Play(m, Stick(1f, 0f)).Turn);
 
-            Menu(m, Stick(0f, 1f));
-            Assert.Equal(PadButton.None, Play(m, Stick(0f, 1f)).Buttons & PadButton.RightShoulder);
+            Menu(m, Stick(0f, -1f));
+            Assert.Equal(PadButton.None, Play(m, Stick(0f, -1f)).Buttons & PadButton.North);
             Play(m);
-            Assert.True(Play(m, Stick(0f, 1f)).Buttons.HasFlag(PadButton.RightShoulder));
+            Assert.True(Play(m, Stick(0f, -1f)).Buttons.HasFlag(PadButton.North));
         }
 
         [Fact]
@@ -191,45 +191,60 @@ namespace PotionVR.Tests
             Assert.Equal(30f, Play(m, Stick(1f, 0f)).Turn);
         }
 
-        // ---------- bottle selection vs menu navigation ----------
+        // ---------- undo vs menu navigation ----------
 
         [Fact]
-        public void Gameplay_MainStickUpDown_SelectsBottleOncePerPush()
+        public void Gameplay_MainStickDown_UndoesOncePerPush()
         {
             var m = Mapper();
-            var o = Play(m, Stick(0f, 1f));
-            Assert.True(o.Buttons.HasFlag(PadButton.RightShoulder));
-            Assert.False(o.Buttons.HasFlag(PadButton.LeftShoulder));
+            var o = Play(m, Stick(0f, -1f));
+            Assert.Equal(PadButton.North, o.Buttons);
             // The stick itself does not reach the game in gameplay.
             Assert.Equal(0f, o.RightX);
             Assert.Equal(0f, o.RightY);
             Assert.Equal(0f, o.Turn);
 
-            Assert.False(Play(m, Stick(0f, 1f)).Buttons.HasFlag(PadButton.RightShoulder));
+            Assert.False(Play(m, Stick(0f, -1f)).Buttons.HasFlag(PadButton.North));
             Play(m);
-            o = Play(m, Stick(0f, -1f));
-            Assert.True(o.Buttons.HasFlag(PadButton.LeftShoulder));
-            Assert.False(o.Buttons.HasFlag(PadButton.RightShoulder));
+            Assert.True(Play(m, Stick(0f, -1f)).Buttons.HasFlag(PadButton.North));
         }
 
         [Fact]
-        public void Gameplay_BottleSelect_Hysteresis()
+        public void Gameplay_MainStickUp_DoesNothing()
         {
-            var m = Mapper();
-            Assert.True(Play(m, Stick(0f, 1f)).Buttons.HasFlag(PadButton.RightShoulder));
-            Play(m, Stick(0f, 0.45f)); // 0.35 after deadzone: still in the band
-            Assert.False(Play(m, Stick(0f, 1f)).Buttons.HasFlag(PadButton.RightShoulder));
-            Play(m, Stick(0f, 0.35f)); // below 0.3: re-arms
-            Assert.True(Play(m, Stick(0f, 1f)).Buttons.HasFlag(PadButton.RightShoulder));
+            var o = Play(Mapper(), Stick(0f, 1f));
+            Assert.Equal(PadButton.None, o.Buttons);
+            Assert.Equal(0f, o.Turn);
         }
 
         [Fact]
-        public void Gameplay_DiagonalPush_TurnsButDoesNotSelectBottle()
+        public void Gameplay_Undo_Hysteresis()
         {
             var m = Mapper();
-            var o = Play(m, Stick(1f, 0.9f));
+            Assert.True(Play(m, Stick(0f, -1f)).Buttons.HasFlag(PadButton.North));
+            Play(m, Stick(0f, -0.45f)); // 0.35 after deadzone: still in the band
+            Assert.False(Play(m, Stick(0f, -1f)).Buttons.HasFlag(PadButton.North));
+            Play(m, Stick(0f, -0.35f)); // below 0.3: re-arms
+            Assert.True(Play(m, Stick(0f, -1f)).Buttons.HasFlag(PadButton.North));
+        }
+
+        [Fact]
+        public void Gameplay_DiagonalPush_TurnsButDoesNotUndo()
+        {
+            var m = Mapper();
+            var o = Play(m, Stick(1f, -0.9f));
             Assert.Equal(30f, o.Turn);
-            Assert.Equal(PadButton.None, o.Buttons & (PadButton.LeftShoulder | PadButton.RightShoulder));
+            Assert.Equal(PadButton.None, o.Buttons & PadButton.North);
+        }
+
+        // ---------- bottle selection ----------
+
+        [Fact]
+        public void Gameplay_XY_SelectPreviousNext()
+        {
+            Assert.Equal(PadButton.LeftShoulder, Play(Mapper(), off: new PadIn { Primary = true }).Buttons);
+            Assert.Equal(PadButton.RightShoulder, Play(Mapper(), off: new PadIn { Secondary = true }).Buttons);
+            Assert.Equal(PadButton.None, Menu(Mapper(), off: new PadIn { Primary = true, Secondary = true }).Buttons);
         }
 
         [Fact]
@@ -273,11 +288,56 @@ namespace PotionVR.Tests
         }
 
         [Fact]
-        public void Trigger_OffHand_DoesNothing()
+        public void Trigger_MainHandAimsByDefault()
         {
-            var o = Play(Mapper(), off: Trigger(1f));
-            Assert.Equal(PadButton.None, o.Buttons);
-            Assert.Equal(0f, o.RightTrigger);
+            var o = Play(Mapper(), Trigger(1f));
+            Assert.True(o.AimMain);
+            Assert.True(o.Interact);
+        }
+
+        [Fact]
+        public void Trigger_OffHand_TakesTheAim_ThenInteractsAfterSettling()
+        {
+            var m = Mapper();
+            // A fast pull: the aim changes hands in the same frame, the press waits for the game to see the new aim.
+            for (var i = 0; i < ControlMapper.SettleFrames; i++)
+            {
+                var o = Play(m, off: Trigger(1f));
+                Assert.False(o.AimMain);
+                Assert.False(o.Interact);
+                Assert.Equal(PadButton.None, o.Buttons);
+            }
+            Assert.True(Play(m, off: Trigger(1f)).Buttons.HasFlag(PadButton.West));
+            Assert.Equal(0f, Play(m, off: Trigger(1f)).RightTrigger);
+        }
+
+        [Fact]
+        public void Trigger_AFingerStartingToPull_MovesTheAim_SoTheClickIsImmediate()
+        {
+            var m = Mapper();
+            Play(m, off: Trigger(0.2f));
+            for (var i = 0; i < ControlMapper.SettleFrames; i++)
+                Play(m, off: Trigger(0.3f));
+            Assert.True(Play(m, off: Trigger(1f)).Interact);
+        }
+
+        [Fact]
+        public void Trigger_AimStaysWithTheLastHand()
+        {
+            var m = Mapper();
+            Play(m, off: Trigger(1f));
+            Assert.False(Play(m).AimMain); // released: the off hand still aims
+            Assert.False(Play(m, Trigger(0.1f)).AimMain); // a resting finger does not take it back
+            Assert.True(Play(m, Trigger(0.2f)).AimMain);
+        }
+
+        [Fact]
+        public void Trigger_OtherHandResting_DoesNotStealTheAim()
+        {
+            var m = Mapper();
+            // Both fingers on the triggers; the main hand pulls. The off hand's resting finger must not move the aim.
+            for (var i = 0; i < 5; i++)
+                Assert.True(Play(m, Trigger(1f), Trigger(0.1f)).Interact);
         }
 
         [Fact]
@@ -298,16 +358,16 @@ namespace PotionVR.Tests
         }
 
         [Theory]
-        [InlineData(true, false, false, false, PadButton.South)]  // A: jump / submit
-        [InlineData(false, true, false, false, PadButton.East)]   // B: drop / cancel
-        [InlineData(false, false, true, false, PadButton.North)]  // X: undo
-        [InlineData(false, false, false, true, PadButton.Select)] // Y: skills board
-        public void FaceButtons(bool mainPrimary, bool mainSecondary, bool offPrimary, bool offSecondary, PadButton expected)
+        [InlineData(true, false, false, false, PadButton.South, PadButton.South)]         // A: jump / submit
+        [InlineData(false, true, false, false, PadButton.None, PadButton.East)]           // B: duck (VRMod) / cancel
+        [InlineData(false, false, true, false, PadButton.LeftShoulder, PadButton.None)]   // X: previous bottle
+        [InlineData(false, false, false, true, PadButton.RightShoulder, PadButton.None)]  // Y: next bottle
+        public void FaceButtons(bool mainPrimary, bool mainSecondary, bool offPrimary, bool offSecondary, PadButton play, PadButton menu)
         {
             var main = new PadIn { Primary = mainPrimary, Secondary = mainSecondary };
             var off = new PadIn { Primary = offPrimary, Secondary = offSecondary };
-            Assert.Equal(expected, Play(Mapper(), main, off).Buttons);
-            Assert.Equal(expected, Menu(Mapper(), main, off).Buttons);
+            Assert.Equal(play, Play(Mapper(), main, off).Buttons);
+            Assert.Equal(menu, Menu(Mapper(), main, off).Buttons);
         }
 
         [Fact]
@@ -324,17 +384,73 @@ namespace PotionVR.Tests
             Assert.Equal(PadButton.LeftStick, Play(Mapper(), off: new PadIn { StickClick = true }).Buttons);
         }
 
+        // ---------- main stick click: tap = skills board ----------
+
+        static readonly PadIn Click = new() { StickClick = true };
+
         [Fact]
-        public void MainStickClick_IsNotAGameButton()
+        public void MainStickClick_Tap_OpensSkillsBoardOnRelease()
         {
-            Assert.Equal(PadButton.None, Play(Mapper(), new PadIn { StickClick = true }).Buttons);
+            var m = Mapper();
+            Assert.Equal(PadButton.None, Play(m, Click, dt: 0.1f).Buttons); // not on press: it may become a recenter
+            Assert.Equal(PadButton.None, Play(m, Click, dt: 0.1f).Buttons);
+            Assert.Equal(PadButton.Select, Play(m, dt: 0.1f).Buttons);
+            Assert.Equal(PadButton.Select, Play(m, dt: 0.1f).Buttons); // held two frames
+            Assert.Equal(PadButton.None, Play(m, dt: 0.1f).Buttons);
+        }
+
+        [Fact]
+        public void MainStickClick_Tap_ClosesTheSkillsBoard_ButDoesNothingInMenus()
+        {
+            var m = Mapper();
+            m.Map(Click, default, PadContext.SkillsBoard, 0.1f);
+            Assert.Equal(PadButton.Select, m.Map(default, default, PadContext.SkillsBoard, 0.1f).Buttons);
+            m = Mapper();
+            Menu(m, Click, dt: 0.1f);
+            Assert.Equal(PadButton.None, Menu(m, dt: 0.1f).Buttons);
+        }
+
+        [Fact]
+        public void MainStickClick_LongPressOrRecenter_IsNoTap()
+        {
+            var m = Mapper();
+            Play(m, Click, dt: 0.6f);
+            Assert.Equal(PadButton.None, Play(m, dt: 0.1f).Buttons);
+            for (var i = 0; i < 5; i++)
+                Play(m, Click, dt: 0.25f); // recenters
+            Assert.Equal(PadButton.None, Play(m, dt: 0.1f).Buttons);
+        }
+
+        [Fact]
+        public void MainStickClick_WhilePushed_IsNoTap()
+        {
+            // Turning or undoing hard clicks the stick too.
+            var m = Mapper();
+            Play(m, new PadIn { StickClick = true, StickX = 1f }, dt: 0.1f);
+            Assert.Equal(PadButton.None, Play(m, dt: 0.1f).Buttons);
+        }
+
+        // ---------- skills board ----------
+
+        [Fact]
+        public void SkillsBoard_MainStickUpDown_Zooms_GripDoesNot()
+        {
+            var m = Mapper();
+            var o = m.Map(new PadIn { StickY = 1f, Grip = 1f }, default, PadContext.SkillsBoard, Dt);
+            Assert.Equal(1f, o.RightTrigger, 4);
+            Assert.Equal(0f, o.LeftTrigger);
+            Assert.Equal(0f, o.RightY);
+            o = m.Map(new PadIn { StickY = -1f }, default, PadContext.SkillsBoard, Dt);
+            Assert.Equal(1f, o.LeftTrigger, 4);
+            Assert.Equal(0f, o.RightTrigger);
+            Assert.Equal(PadButton.None, o.Buttons);
         }
 
         [Fact]
         public void ButtonsCombine()
         {
             var o = Play(Mapper(), new PadIn { Primary = true, Trigger = 1f }, new PadIn { StickClick = true, Primary = true });
-            Assert.Equal(PadButton.South | PadButton.West | PadButton.LeftStick | PadButton.North, o.Buttons);
+            Assert.Equal(PadButton.South | PadButton.West | PadButton.LeftStick | PadButton.LeftShoulder, o.Buttons);
         }
 
         [Fact]
@@ -457,9 +573,9 @@ namespace PotionVR.Tests
             Assert.True(o.Buttons.HasFlag(PadButton.West));
             Assert.True(o.Buttons.HasFlag(PadButton.South));
             Assert.Equal(30f, o.Turn);
-            // Right hand is off: its stick moves, its primary is X (undo), its click sprints.
+            // Right hand is off: its stick moves, its primary is X (previous bottle), its click sprints.
             Assert.Equal(1f, o.LeftY, 4);
-            Assert.True(o.Buttons.HasFlag(PadButton.North));
+            Assert.True(o.Buttons.HasFlag(PadButton.LeftShoulder));
             Assert.True(o.Buttons.HasFlag(PadButton.LeftStick));
         }
 

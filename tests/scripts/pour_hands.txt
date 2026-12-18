@@ -1,0 +1,47 @@
+# Hand-to-hand pours with the game's neck points: fill the hand row (and the apron, if the save has it unlocked) with the
+# game's grab, then tilt one hand's bottle over the other's and back. With an apron, belt bottle 5 is an apron bottle.
+# Changes the save: back it up first and restore afterwards.
+head 0 1.6 0 0 0 0
+wait 12
+tap right primary
+waitstate Playing 90
+wait 3
+hand left -0.25 1.0 0.3 0 0 0
+hand right 0.25 1.0 0.3 0 0 0
+walkto potion 0 1.0 20
+wait 0.5
+head 0 1.6 0 35 0 0
+belt
+fillapron 6
+wait 1.5
+belt
+hand left -0.25 1.0 0.3 0 0 0
+hand right 0.25 1.0 0.3 0 0 0
+wait 0.5
+# left: the last belt bottle (apron), right: the first (hand row)
+handbelt left 5
+wait 0.3
+grip left 1
+wait 0.3
+handbelt right 0
+wait 0.3
+grip right 1
+wait 0.3
+belt
+hand left -0.12 1.2 0.35 -10 0 0
+hand right 0.12 1.25 0.35 -10 0 0
+wait 0.5
+pourover left
+wait 2.5
+belt
+hand left -0.12 1.2 0.35 -10 0 0
+wait 1
+pourover right
+wait 2.5
+belt
+hand right 0.12 1.25 0.35 -10 0 0
+wait 1
+grip left 0
+grip right 0
+wait 0.5
+quit

@@ -111,4 +111,22 @@ namespace PotionVR
         [HarmonyLib.HarmonyPostfix, HarmonyLib.HarmonyPatch(nameof(Il2CppCodeBase.Services.PotionsPersistenceService.PotionsPersistence.RecordApronRow))]
         static void ApronRow() { if (On) Log.Msg($"persist: apron row ({Hands.AimTracker.Data?.ApronPotions.Count} bottles)"); }
     }
+
+    /// <summary>
+    /// Our menu entries and window buttons are copies of the game's buttons: their press runs our action (the VR
+    /// settings). A prefix, so it runs even if one of the game's button modules (sounds...) fails afterwards.
+    /// </summary>
+    [HarmonyPatch(typeof(Il2CppCodeBase.Components.UI.BaseButton), nameof(Il2CppCodeBase.Components.UI.BaseButton.UpImpl))]
+    static class VRMenuButtonClickPatch
+    {
+        static void Prefix(Il2CppCodeBase.Components.UI.BaseButton __instance)
+        {
+            try
+            {
+                if (__instance != null)
+                    UI.UiClone.TryClick(__instance);
+            }
+            catch (System.Exception e) { Log.Error($"VR settings click: {e}"); }
+        }
+    }
 }

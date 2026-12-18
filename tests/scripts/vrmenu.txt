@@ -1,0 +1,28 @@
+# The VR settings: a "VR" entry next to Settings in the main menu and the pause menu opens the VR window (the game's
+# window, our rows); a row's arrows change the setting (applied and saved). Then both hands outline the bottle their
+# grip would take, and the grip takes it; a hand-to-hand pour logs the vessels' mouth positions.
+# Changes the save (a grab, a pour): back it up first and restore afterwards.
+debuginput 1
+head 0 1.6 0 0 0 0
+hand left -0.2 1.3 0.3 0 0 0
+hand right 0.2 1.3 0.3 0 0 0
+wait 12
+vrpoint right entry
+wait 0.5
+tap right trigger 0.2
+wait 1.5
+vrsettings
+expect setting:SnapTurn=True
+vrpoint right SnapTurn 1
+wait 0.5
+tap right trigger 0.2
+wait 0.8
+expect setting:SnapTurn=False
+tap right trigger 0.2
+wait 0.8
+expect setting:SnapTurn=True
+# B closes the window
+tap right secondary
+wait 1.5
+vrsettings
+quit

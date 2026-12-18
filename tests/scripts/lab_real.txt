@@ -30,7 +30,7 @@ head 0 1.6 0 0 0 0
 handrot right 80 30 0
 wait 0.4
 aimcheck
-# the stick pushed down so hard that it clicks, held 2 s: selects a bottle, never ducks or recenters
+# the stick pushed down so hard that it clicks, held 2 s: undoes, never ducks, recenters or opens the skills board
 hand right 0.25 1.1 0.3 10 0 0
 stick right 0.05 -1
 button right stick 1
@@ -40,17 +40,16 @@ expect recenters=0
 button right stick 0
 stick right 0 0
 wait 0.3
-# duck: the left trigger toggles (a resting finger with noise must not)
+expect state=Playing
+# duck: B toggles; the left trigger no longer ducks
 tap left trigger
+wait 0.6
+expect duck=up
+tap right secondary
 wait 0.6
 expect duck=down
 screenshot lr_ducked
-trigger left 0.3
-wait 0.5
-trigger left 0
-wait 0.3
-expect duck=down
-tap left trigger
+tap right secondary
 wait 0.6
 expect duck=up
 # a clean click-and-hold with the stick centred recenters

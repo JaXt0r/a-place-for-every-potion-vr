@@ -15,7 +15,7 @@
 .grip{fill:#4f9d8f;stroke:#2c6a5e;stroke-width:1.5}
 </style>
 <rect width="1440" height="800" fill="#faf9f6"/>
-<text x="40" y="52" class="h">Quest 2 controls: planned layout (right-handed)</text>
+<text x="40" y="52" class="h">Quest 2 controls (right-handed)</text>
 <text x="40" y="80" class="s">Black: in the lab. <tspan class="m">Blue italic: in menus.</tspan>  Trigger (orange) and grip (green) sit under the fingers, drawn here beside the handle.</text>
 <circle cx="550" cy="210" r="108" class="ring"/>
 <path class="body" d="M498,290 C490,430 500,580 522,635 Q560,660 598,635 C620,580 630,430 622,290 Z"/>
@@ -76,7 +76,7 @@
 <polyline class="lead" points="1086,125 1056,125 854.0,229.7"/>
 <circle cx="854.0" cy="229.7" r="4" fill="#e04f3a" stroke="#fff" stroke-width="1.5"/>
 <text x="1100" y="214" class="t">Thumbstick</text>
-<text x="1100" y="234" class="l">← → snap turn    ↓ undo    ↑ free</text>
+<text x="1100" y="234" class="l">← → snap turn    ↓ undo    ↑ –</text>
 <text x="1100" y="254" class="l">Click (tap): skills board</text>
 <text x="1100" y="274" class="l">Hold click 1 s, stick centred: recenter</text>
 <text x="1100" y="294" class="m">Navigate; on the skills board ↑ ↓ zoom</text>

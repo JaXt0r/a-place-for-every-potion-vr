@@ -52,6 +52,7 @@ namespace PotionVR.Hands
             public readonly HashSet<System.IntPtr> Before = new();
             public float Tilt;
             public bool InReach; // empty and open hand with a belt or world bottle to close on
+            public PotionFacade Target; // the world bottle closing this hand would take now (outlined)
         }
 
         /// <summary>For the hand markers: is this hand empty and open with a bottle in reach?</summary>
@@ -188,9 +189,10 @@ namespace PotionVR.Hands
             foreach (var s in new[] { Left, Right })
             {
                 s.Hand.Drop();
-                s.Potion = s.Grabbing = null;
+                s.Potion = s.Grabbing = s.Target = null;
                 s.HasLast = false;
             }
+            HandHighlight.Clear();
             ControllerAim.Override = false;
             ControllerAim.AimHandRight = null;
             _shelving = null;
@@ -251,6 +253,8 @@ namespace PotionVR.Hands
             if (!h.Tracked)
             {
                 s.HasLast = false;
+                s.Target = null;
+                HandHighlight.Set(s.Right, null);
                 return;
             }
             if (s.HasLast && dt > 0f)
@@ -287,14 +291,22 @@ namespace PotionVR.Hands
         {
             var was = s.InReach;
             s.InReach = false;
+            s.Target = null;
             if (s.Potion == null && s.Grabbing == null && !s.Hand.Gripped)
             {
                 var c = ToN(GripCenter(h));
                 for (var i = 0; i < Slots.Count && !s.InReach; i++)
                     s.InReach = i != takenByOther && NVec.Distance(c, Slots[i] + new NVec(0f, S.CenterHeight, 0f)) <= S.TakeRadius;
                 if (!s.InReach)
-                    s.InReach = WorldBottleAt(VRRig.TrackingToWorld(GripCenter(h))) != null;
+                {
+                    // The same choice as closing the hand makes (TryWorldGrab): under the hand, else at the laser.
+                    s.Target = WorldBottleAt(VRRig.TrackingToWorld(GripCenter(h)));
+                    s.InReach = s.Target != null;
+                    if (s.Target == null)
+                        s.Target = LaserBottle(h);
+                }
             }
+            HandHighlight.Set(s.Right, s.Target);
             if (s.InReach && !was)
                 VRInput.Haptic(s.Right, 0.12f, 0.015f);
         }
@@ -319,6 +331,147 @@ namespace PotionVR.Hands
             return best;
         }
 
+        /// <summary>Remote grab reach along the laser (metres), like the drawn aim ray.</summary>
+        const float LaserReach = 3.5f;
+
+        /// <summary>Aim assist for the remote grab: a bottle this close to the laser counts (metres).</summary>
+        const float LaserAssist = 0.05f;
+        /// <summary>Farther away the assist widens: tan(2.5 degrees) per metre.</summary>
+        const float LaserAssistSlope = 0.044f;
+
+        /// <summary>
+        /// The loose or shelved bottle this hand's laser points at, if any: the first bottle on the ray, else (aim assist,
+        /// a small bottle a few metres away is hard to hit with a thin ray) the nearest one within a few centimetres of
+        /// it, in front of the first wall, shelf or table it hits.
+        /// </summary>
+        static PotionFacade LaserBottle(in HandState h)
+        {
+            var origin = VRRig.TrackingToWorld(h.AimPosition);
+            var dir = VRRig.TrackingToWorld(h.AimRotation) * Vector3.forward;
+            const int mask = Physics.DefaultRaycastLayers | (1 << 8);
+            var reach = LaserReach;
+            var direct = FirstBottle(Physics.RaycastAll(origin, dir, LaserReach, mask, QueryTriggerInteraction.Ignore), ref reach);
+            if (direct != null)
+                return direct;
+            // Aim assist (SphereCast is stripped from this build): the bottle closest to the ray, in front of what it hit.
+            RefreshCandidates();
+            var best = -1;
+            var bestAlong = float.MaxValue;
+            for (var i = 0; i < _candidates.Count; i++)
+            {
+                var c = _candidates[i].Center;
+                var along = Vector3.Dot(c - origin, dir);
+                if (along <= 0f || along >= reach || along >= bestAlong)
+                    continue;
+                var allowed = Mathf.Max(LaserAssist, along * LaserAssistSlope);
+                if ((origin + dir * along - c).sqrMagnitude <= allowed * allowed)
+                {
+                    best = i;
+                    bestAlong = along;
+                }
+            }
+            if (best < 0)
+                return null;
+            var p = _candidates[best].Potion;
+            return p != null && !Potions.Contains(p) && !p.IsViewModel ? p : null;
+        }
+
+        /// <summary>Bottles in the world and their centres, for the laser's aim assist (refreshed twice a second: it runs every frame for both hands).</summary>
+        static readonly List<(PotionFacade Potion, Vector3 Center)> _candidates = new();
+        static float _candidatesAt = -1f;
+
+        static void RefreshCandidates()
+        {
+            if (Time.unscaledTime < _candidatesAt)
+                return;
+            _candidatesAt = Time.unscaledTime + 0.5f;
+            _candidates.Clear();
+            foreach (var p in Object.FindObjectsByType<PotionFacade>(FindObjectsSortMode.None))
+            {
+                if (p == null || Potions.Contains(p) || p.IsViewModel)
+                    continue;
+                var c = p.GetComponentInChildren<Collider>() is { } col && col != null ? col.bounds.center : p.transform.position;
+                _candidates.Add((p, c));
+            }
+        }
+
+        /// <summary>The nearest of our hits that is a bottle not carried by the hero; stops at the first solid hit (reach).</summary>
+        static PotionFacade FirstBottle(Il2CppInterop.Runtime.InteropTypes.Arrays.Il2CppStructArray<RaycastHit> raw, ref float reach)
+        {
+            var hits = new List<RaycastHit>();
+            foreach (var hit in raw)
+                hits.Add(hit);
+            hits.Sort((a, b) => a.distance.CompareTo(b.distance));
+            var hero = VRRig.Hero != null ? VRRig.Hero.transform : null;
+            foreach (var hit in hits)
+            {
+                if (hit.collider == null || (hero != null && hit.collider.transform.IsChildOf(hero)))
+                    continue; // the player's own body
+                if (hit.distance <= 0f)
+                    continue; // a sphere cast starting inside something
+                var p = hit.collider.GetComponentInParent<PotionFacade>();
+                if (p == null)
+                {
+                    reach = hit.distance; // a wall, shelf or table is in the way
+                    return null;
+                }
+                if (Potions.Contains(p) || p.IsViewModel)
+                    continue; // our own bottles (belt, hands)
+                return p;
+            }
+            return null;
+        }
+
+        static bool TestHarnessActive => Settings.TestScript != null;
+
+        static string LaserFirstHit(in HandState h)
+        {
+            var origin = VRRig.TrackingToWorld(h.AimPosition);
+            var dir = VRRig.TrackingToWorld(h.AimRotation) * Vector3.forward;
+            return AimRay.RaycastWorld(origin, dir, LaserReach, Physics.DefaultRaycastLayers | (1 << 8), out var hit)
+                ? $"{Diagnostics.Path(hit.collider.transform)} at {hit.distance:F2} m{NearestToRay(origin, dir)}" : $"nothing{NearestToRay(origin, dir)}";
+        }
+
+        static string NearestToRay(Vector3 origin, Vector3 dir)
+        {
+            PotionFacade best = null;
+            float bestOff = float.MaxValue, bestAlong = 0f;
+            foreach (var p in Object.FindObjectsByType<PotionFacade>(FindObjectsSortMode.None))
+            {
+                if (p == null || Potions.Contains(p) || p.IsViewModel)
+                    continue;
+                var c = p.GetComponentInChildren<Collider>() is { } col && col != null ? col.bounds.center : p.transform.position;
+                var along = Vector3.Dot(c - origin, dir);
+                var off = (origin + dir * along - c).magnitude;
+                if (along > 0f && off < bestOff)
+                {
+                    best = p;
+                    bestOff = off;
+                    bestAlong = along;
+                }
+            }
+            return best != null ? $"; nearest bottle {Name(best)} {bestOff:F3} m off the ray at {bestAlong:F2} m" : "";
+        }
+
+        /// <summary>
+        /// The trigger of this hand was pulled (lab, belt mode): the bottle in that hand becomes the selected one, so the
+        /// game's Interact shelves (or pours) that bottle. True: the laser is on a table or the floor and the hand holds
+        /// a bottle, so the press becomes the game's Drop there instead.
+        /// </summary>
+        public static bool TriggerPress(bool right)
+        {
+            if (!Active)
+                return false;
+            var s = SideOf(right);
+            if (s.Potion == null)
+                return false;
+            if (Potions.IndexOf(s.Potion) < _handCount)
+                SelectFor(s.Potion);
+            var drop = AimTracker.Target == eAimTarget.DropSurface && Potions.IndexOf(s.Potion) < _handCount;
+            Event($"{Hand(s)} trigger with {Name(s.Potion)}: {(drop ? "set down at the laser" : $"interact ({AimTracker.Target})")}");
+            return drop;
+        }
+
         /// <summary>Where a held bottle's pivot is, in the world.</summary>
         static void HeldPose(in HandState h, out Vector3 pos, out Quaternion rot)
         {
@@ -330,7 +483,33 @@ namespace PotionVR.Hands
         {
             var h = s.Right ? VRInput.Right : VRInput.Left;
             HeldPose(h, out var pos, out var rot);
-            return pos + rot * (Vector3.up * MouthHeight);
+            return pos + rot * MouthOffset(s.Potion);
+        }
+
+        static readonly Dictionary<System.IntPtr, Vector3> _mouths = new();
+
+        /// <summary>
+        /// The mouth of a bottle held in the hand, from its pivot, in the hand's frame (metres): the game's neck point,
+        /// at the size the bottle is drawn in the hand. Beakers and bottles differ (a beaker is short and wide).
+        /// </summary>
+        static Vector3 MouthOffset(PotionFacade p)
+        {
+            if (p == null)
+                return Vector3.up * MouthHeight;
+            if (_mouths.TryGetValue(p.Pointer, out var known))
+                return known * BottleScale;
+            var offset = Vector3.up * MouthHeight;
+            try
+            {
+                var neck = p.NeckLocalOffset;
+                var scale = WorldScale();
+                if (neck.sqrMagnitude > 1e-6f && scale > 0f)
+                    offset = neck * scale;
+                Log.Msg($"belt: mouth of {Name(p)}: neck {neck} x {scale:F3} = {offset} (default {MouthHeight})");
+            }
+            catch (System.Exception e) { Log.Warn($"belt: neck of {Name(p)}: {e.Message}"); }
+            _mouths[p.Pointer] = offset;
+            return offset * BottleScale;
         }
 
         /// <summary>The other hand's bottle, if this hand's tilted bottle pours over it.</summary>
@@ -341,7 +520,7 @@ namespace PotionVR.Hands
                 return null;
             var oh = other.Right ? VRInput.Right : VRInput.Left;
             HeldPose(oh, out var opos, out var orot);
-            var top = opos + orot * (Vector3.up * MouthHeight);
+            var top = opos + orot * MouthOffset(other.Potion);
             return BeltMath.PourOver(ToN(Mouth(s)), ToN(top), Settings.PourOverRadius) ? other.Potion : null;
         }
 
@@ -353,7 +532,20 @@ namespace PotionVR.Hands
             var best = WorldBottleAt(center);
             if (best == null)
             {
+                // Nothing under the hand: the bottle this hand's laser points at comes to the hand.
+                var aimed = LaserBottle(h);
+                if (aimed != null && DirectGrab(s, aimed))
+                {
+                    Event($"{Hand(s)} pulls {Name(aimed)} in with the laser");
+                    return;
+                }
+                if (aimed != null)
+                    s.Grabbing = null;
+                else if (Settings.DebugInput || TestHarnessActive)
+                    Event($"{Hand(s)} closed on nothing (laser: {LaserFirstHit(h)})");
                 s.Hand.GrabFailed();
+                if (aimed != null)
+                    Buzz2(s.Right);
                 return;
             }
             if (DirectGrab(s, best))
@@ -723,12 +915,50 @@ namespace PotionVR.Hands
         {
             var r = Resolver;
             var j = Potions.IndexOf(dst);
-            if (r == null || j < 0 || j >= _handCount || !r.CanResolve())
+            if (r == null || j < 0 || Potions.IndexOf(src) < 0)
                 return;
+            if (!InHandRow(src) || !InHandRow(dst))
+            {
+                PourDirect(r, src, dst, srcRight);
+                return;
+            }
+            if (!r.CanResolve())
+            {
+                Event($"pour {Name(src)} into {Name(dst)}: the game is busy (pouring or not playing)");
+                return;
+            }
             _pourCheck = (src, dst, dst.Contents != null ? dst.Contents.Count : -1, Time.unscaledTime + 1.5f, srcRight);
             _pourDone = false;
             Event($"pour {Name(src)} {Liquid(src)} into {Name(dst)} {Liquid(dst)}");
             r.HandSlot_Performed(j);
+        }
+
+        /// <summary>Is this carried bottle in the hand row (not the apron)?</summary>
+        public static bool InHandRow(PotionFacade p)
+        {
+            var i = Potions.IndexOf(p);
+            return i >= 0 && i < _handCount;
+        }
+
+        /// <summary>
+        /// A pour where a bottle comes from the apron (the game's hand-slot pour only knows the hand row): the game's
+        /// own bottle-to-bottle pour, which checks the essence and room the same way.
+        /// </summary>
+        static void PourDirect(HeroHandSlotResolver r, PotionFacade src, PotionFacade dst, bool srcRight)
+        {
+            var pourer = r._pourer;
+            if (pourer == null)
+                return;
+            _pourCheck = (src, dst, dst.Contents != null ? dst.Contents.Count : -1, Time.unscaledTime + 1.5f, srcRight);
+            _pourDone = false;
+            bool ok;
+            try { ok = pourer.TryPour(src, dst); }
+            catch (System.Exception e)
+            {
+                Log.Warn($"belt: pouring {Name(src)} into {Name(dst)} failed: {e.Message}");
+                ok = false;
+            }
+            Event($"pour {Name(src)} {Liquid(src)} into {Name(dst)} {Liquid(dst)} (apron, direct): {(ok ? "started" : "refused")}");
         }
 
         /// <summary>Direct pour mode: raise the source with the game's hand slot action (select + raise).</summary>
@@ -850,8 +1080,12 @@ namespace PotionVR.Hands
         {
             Restore();
             Reset();
+            HandHighlight.Forget();
             _worldScale = -1f;
             _resolver = null;
+            _candidates.Clear();
+            _candidatesAt = -1f;
+            _mouths.Clear();
         }
 
         // ---- helpers ----
