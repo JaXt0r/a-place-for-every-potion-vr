@@ -14,7 +14,6 @@ These are fixed in the simulator but not yet confirmed on a real headset:
 - [ ] Physical grabbing: grab what the hand is on, let go anywhere, hand dots and reach buzz
 
 - [ ] Trigger clicks in menus
-- [ ] Live desktop window (left-eye mirror)
 - [ ] Controller aim matches the laser
 - [ ] Laser and bottles in the hand in the right place when looking down (the hand camera now follows the headset)
 - [ ] Bottles in the hand stand along the fist (`GripPitch = 90`); tilting to pour feels right
@@ -34,7 +33,6 @@ These are fixed in the simulator but not yet confirmed on a real headset:
 
 - [ ] Skills board zoom on the right stick up / down: the stick sends the game's zoom triggers on the board, but the
       test could not show a zoom change (its first screenshot is taken while the board fades in)
-- [ ] Index controllers: left A / B as X / Y and the left trackpad press as pause are bound but untried (no Index here)
 - [ ] A bottle pulled in with the laser appears in the hand at once; a short flight to the hand would read better
 - [ ] `pointer_lab.txt` clicks "Resume" at a fixed angle; with the co-op mod's button at the top of the pause menu it
       hits that button instead. Aim it at the button by name, or start the test without the co-op mod
@@ -42,15 +40,12 @@ These are fixed in the simulator but not yet confirmed on a real headset:
 ### Bugs and limits
 
 - [ ] **Desktop spectator view** (`DesktopView = spectator`) renders only the background. Use `mirror` (the default).
-- [ ] **No post-processing in VR.** URP post-processing renders black under OpenXR multi-pass in this build, so it is
-      turned off. The scene is darker than on a monitor, with no bloom or colour grading.
-- [ ] **Floor height is not calibrated.** The game's eye is at 1.82 m, so floor bottles need `DuckHeight` or a little
-      bending.
+- [ ] **Text too low to read:** with the floor height as it is (the game's eye at 1.82 m), text near the ground is
+      out of view. Ducking and reaching floor bottles work fine.
 - [ ] **Apron bottles** pour hand to hand only through the game's bottle-to-bottle pour (untested: the test save has no
       apron); tilting an apron bottle towards a vat or a shelved bottle does nothing.
 - [ ] **Undo (right stick down) after hand grabs and let-goes is untested**: they call the game's grab and release directly, which
       may not record an undo step the way the aimed Interact does.
-- [ ] **Hands don't push things**: a hand only grabs; it does not knock or push bottles.
 - [ ] **The pause panel is small.** Tune `MenuWidth` / `MenuDistance`.
 - [ ] **Button prompts flip:** while pointing, the game's prompts show keyboard/mouse symbols.
 
@@ -59,11 +54,16 @@ These are fixed in the simulator but not yet confirmed on a real headset:
 - [ ] The co-op mod's status bar and name labels (IMGUI) are not visible in the headset.
 - [ ] Co-op text boxes can't be left with B (keyboard needed).
 
-### Tier 3 (later)
+### Future ideas
 
 - [ ] Pushing and knocking bottles with the hands (the game has `PotionFacade.Knock`; needs a co-op sync check).
 - [ ] Room-scale pushing (walking in the room moves the hero and collides).
 - [ ] Co-op VR overlays: the co-op status and the other player's name in the headset; send leaning and hand poses.
+
+## Decisions
+
+- **No post-processing in VR**, kept off for performance. (URP post-processing also renders black under OpenXR
+  multi-pass in this build.) The scene is darker than on a monitor, with no bloom or colour grading.
 
 ## Done
 
@@ -121,6 +121,7 @@ These are fixed in the simulator but not yet confirmed on a real headset:
 - [x] Apron bottles could not be poured hand to hand (the game's hand-slot pour only knows the hand row)
 - [x] Belt too high: 0.40 m below the eyes (was 0.28)
 - [x] VR settings in the game: a VR entry in the main and pause menu (modelled on the co-op mod's menu entry)
+- [x] Live desktop window (left-eye mirror): the laptop screen shows what the headset shows (confirmed on Quest)
 
 ### Controls rework
 
@@ -134,7 +135,6 @@ These are fixed in the simulator but not yet confirmed on a real headset:
       at the laser), shelved at a free slot; a trigger at nothing does nothing
 - [x] X / Y: previous / next bottle; right stick down: undo; tap the right stick click: skills board (on release, not
       when held or pushed); B: duck (Cancel in menus)
-- [x] Index: left B is Y now, the left trackpad press pauses
 - [x] Test script `controls.txt`; harness `pointat`, `padtap`, `expect aimhand=` / `selected=`
 
 ### Physical grabbing

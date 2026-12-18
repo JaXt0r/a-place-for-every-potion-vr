@@ -1,5 +1,8 @@
 # A Place for Every Potion VR
 
+> Vibe-coded with Claude in one cozy afternoon. The features were tested on a Quest 2 and went through a few rounds
+> of fixes. If players are interested, I'm happy to keep updating it.
+
 ![A glowing bottle held in the hand, with the belt and shelves around it](docs/Screenshot.jpg)
 
 An unofficial VR mod for [A Place for Every Potion](https://store.steampowered.com/app/5189500/). Play the game in a

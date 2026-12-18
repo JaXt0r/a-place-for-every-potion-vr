@@ -93,12 +93,6 @@ the selected bottle, shown in the hand instead of on the belt.
 
 The Meta button opens the headset's own menu; it is not passed to the game.
 
-### Index controllers
-
-Index controllers have no X/Y and no menu button. Left A / B take X / Y (previous / next bottle), pressing the left
-trackpad down pauses (it has no click, the runtime turns its force into a press), the right trackpad is free.
-Everything else is the same. Not yet tried on real Index controllers.
-
 ### Decisions
 
 - **Undo: right stick down**, one step per push and re-armed at the centre, like snap turn. Right stick up stays free.
@@ -111,8 +105,6 @@ Everything else is the same. Not yet tried on real Index controllers.
 - **Right stick click**: a tap (released within 0.5 s) opens the skills board, so it fires on release. Held 1 s with
   the stick centred, it recenters and the skills board does not open.
 - **Skills board zoom**: right stick up / down while the board is open (the triggers click there).
-- **Index controllers**: left A / B are previous / next bottle; **pressing the left trackpad pauses**. The right
-  trackpad is free.
 - **Row mode** (`HandMode = row`) keeps the grip for raise and pour (analog); everything else is the same layout. It
   is a fallback until belt mode is confirmed on a headset.
 - **No Drop button** in the lab: B ducks. Test scripts press the game's Drop directly (`padtap East`).
