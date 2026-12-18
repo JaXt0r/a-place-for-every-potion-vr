@@ -22,6 +22,22 @@ These are fixed in the simulator but not yet confirmed on a real headset:
 - [ ] Duck with the left trigger (toggle)
 - [ ] A stick pushed down hard enough to click neither ducks nor recenters
 
+### Controls rework
+
+The planned layout, its controller map and the decisions behind it are in [CONTROLS.md](CONTROLS.md#planned-layout).
+
+- [ ] A laser on both hands; each trigger interacts and clicks menus at its own laser
+- [ ] Grip pulls the bottle the laser points at into that hand when the hand touches none (remote grab into the hand)
+- [ ] Duck moves to B (toggle); B stays Cancel in menus
+- [ ] Previous / next bottle on X / Y (Index: left A / B; Index pause on the left trackpad click)
+- [ ] Skills board on a tap of the right stick click; held 1 s still recenters
+- [ ] Undo on the right stick down
+- [ ] Skills board zoom in / out on the right stick up / down (now the right grip zooms in, nothing zooms out)
+- [ ] Drop: trigger at a table or the floor sets the hand's bottle down there; at nothing it does nothing
+- [ ] Trigger on a free slot shelves the hand's own bottle, else the selected one
+- [ ] Row mode keeps the grip for raise / pour
+- [ ] Update the "Current layout" tables in CONTROLS.md and the README summary once built
+
 ### Bugs and limits
 
 - [ ] **Desktop spectator view** (`DesktopView = spectator`) renders only the background. Use `mirror` (the default).

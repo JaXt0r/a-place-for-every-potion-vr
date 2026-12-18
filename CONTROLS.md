@@ -1,10 +1,124 @@
 # Controls
 
-Every button of the VR controllers and what it does. The layout is right-handed; with `LeftHanded = true` in the
-settings, left and right swap (the "main hand" is then the left one). The controllers drive a virtual gamepad, so the
-last column names the game's own gamepad binding that each button triggers.
+Every game action, its keyboard, gamepad and VR binding, and what each controller button does. The layout is
+right-handed; with `LeftHanded = true` in the settings, left and right swap (the "main hand" is then the left one).
+The controllers drive a virtual gamepad, so the game's own gamepad bindings do the work.
 
-## Meta Quest (Touch) controllers
+This file has three parts:
+
+1. [Game actions](#game-actions): the complete list of what the game can do, with the planned VR control for each.
+2. [Planned layout](#planned-layout): the target button layout, with a controller map. Not built yet; tracked in
+   [TODO.md](TODO.md).
+3. [Current layout](#current-layout-implemented): what the mod does today.
+
+## Game actions
+
+All actions of the game's input asset (`MainInputConfig`), with their keyboard/mouse and gamepad bindings as the game
+ships them. "Planned VR" is the target; "Now" says whether the mod does that today.
+
+### Lab (gameplay)
+
+| Action | Keyboard / mouse | Gamepad | Planned VR (right-handed) | Now |
+|---|---|---|---|---|
+| Move | WASD, arrow keys | Left stick, d-pad | Left stick | yes |
+| Look | Mouse | Right stick | Head; right stick left/right snap-turns (or smooth turn) | yes |
+| Sprint | Left Shift | Left stick press | Left stick click | yes |
+| Jump | Space | South (A) | A | yes |
+| Interact: grab a bottle into the inventory, shelve, vats, pet the cat | Left mouse, E | West (X) | **Either trigger**, at that hand's laser | right trigger only |
+| Grab into the hand | – | – | **Either grip**: the bottle the hand touches, or (new) the one its laser points at flies into the hand | touch only |
+| Drop the selected bottle | R | East (B) | Let go of it with the hand; or trigger at a table / floor; see [Decisions](#decisions) | B |
+| Undo | Z | North (Y) | Right stick down | X |
+| Previous / next bottle | Scroll wheel, `[` / `]` | Left / right shoulder | X / Y | right stick down / up |
+| Select hand slot 1 to 10 | 1 … 9, 0 (also numpad) | – | Grab the bottle off the belt with the grip | yes (belt) |
+| Raise / pour (PotionConfirm) | Middle mouse, F | Right trigger | Tilt the bottle in the hand | yes (tilt) |
+| Skills board | Tab | Select (View) | Right stick click (tap) | Y |
+| Zoom | Right mouse | Left trigger | – (disabled in VR, it narrows the view) | disabled |
+| Crouch / duck | – (not a game action) | – | B, toggle (VR only) | left trigger |
+| Recenter | – | – | Right stick click held 1 s, stick centred (VR only) | yes |
+| Pause | Esc (as Cancel) | Start (Menu) | Menu button (left controller) | yes |
+
+### Menus and skills board
+
+| Action | Keyboard / mouse | Gamepad | Planned VR | Now |
+|---|---|---|---|---|
+| Point / click | Mouse | – | Either hand's laser, either trigger | right only |
+| Navigate | WASD, arrow keys | Sticks, d-pad | Either stick | yes |
+| Submit | Enter | South (A) | A | yes |
+| Cancel / back | Esc, Backspace | East (B) | B | yes |
+| Pause / resume | Esc | Start | Menu button | yes |
+| Skills board zoom in / out | – (no binding in the asset) | Right / left trigger | Right stick up / down while the board is open | right grip zooms in, no zoom out |
+
+### Debug (developer keys, not mapped in VR)
+
+| Action | Keyboard |
+|---|---|
+| ToggleTime | T |
+| ToggleOverlay | F12 |
+
+## Planned layout
+
+![Quest 2 controllers with the planned button layout](docs/controls-quest2.svg)
+
+The target layout. Left-handed mode mirrors it, except the menu button (it exists on the left Quest controller only).
+
+**Left controller**
+
+| Button | In the lab | In menus |
+|---|---|---|
+| Stick | Move | Navigate |
+| Stick click | Sprint | – |
+| Trigger | Interact at the left laser: grab into the inventory, shelve, vats, cat | Click with the left laser |
+| Grip | Grab into the left hand (touched bottle, else the one the laser points at) | – |
+| X | Previous bottle | – |
+| Y | Next bottle | – |
+| Menu (≡) | Pause | Pause / resume |
+
+**Right controller**
+
+| Button | In the lab | In menus |
+|---|---|---|
+| Stick left / right | Snap turn (or smooth turn) | Navigate |
+| Stick down | Undo | Navigate (skills board: zoom out) |
+| Stick up | Free | Navigate (skills board: zoom in) |
+| Stick click, tap | Skills board | – |
+| Stick click, held 1 s with the stick centred | Recenter | Recenter |
+| Trigger | Interact at the right laser | Click with the right laser |
+| Grip | Grab into the right hand | – |
+| A | Jump | Submit |
+| B | Duck (toggle) | Cancel / back |
+
+Both hands get a laser. The trigger of a hand acts where its own laser points, so either hand can grab into the
+inventory (the belt) or, with the grip, into the hand. A bottle in a hand is in the game's inventory too: it is the
+selected bottle, shown in the hand instead of on the belt.
+
+### Index controllers (planned)
+
+Index controllers have no X/Y and no menu button. Left A / B take X / Y (previous / next bottle), the left trackpad
+click pauses, the right trackpad is free. Everything else is the same.
+
+### Decisions
+
+Recommended settings, taken as the plan:
+
+- **Undo: right stick down**, one step per push and re-armed at the centre, like bottle selection today. Right stick
+  up stays free.
+- **Drop: no trigger-into-nothing drop**, because a missed aim would drop the selected bottle. Instead:
+  - let go of the bottle in the hand (already works: it falls, or floats onto the table or floor right below);
+  - a trigger aimed at a table or the floor, with a bottle in that hand, sets it down there;
+  - a trigger aimed at nothing does nothing.
+- **Bottle selection: X = previous, Y = next** (left-handed: A / B).
+- **Trigger on a free slot**: shelves the bottle in that hand if it holds one, otherwise the game's selected bottle.
+- **Right stick click**: a tap (released within 0.5 s) opens the skills board, so it fires on release. Held 1 s with
+  the stick centred, it recenters and the skills board does not open.
+- **Skills board zoom**: right stick up / down while the board is open (the triggers click there).
+- **Index controllers**: left A / B are previous / next bottle; the **left trackpad click pauses**. The right
+  trackpad is free.
+- **Row mode** (`HandMode = row`) keeps the current grip (raise and pour, analog); everything else follows the new
+  layout. It is a fallback until belt mode is confirmed on a headset.
+
+## Current layout (implemented)
+
+### Meta Quest (Touch) controllers
 
 | Button | In the lab | In menus | Game action (gamepad binding) |
 |---|---|---|---|
@@ -27,7 +141,7 @@ last column names the game's own gamepad binding that each button triggers.
 
 The game's Zoom (left trigger on a gamepad) is not mapped and is disabled in VR.
 
-## Valve Index controllers
+### Valve Index controllers
 
 The same layout, with these differences (Index controllers have no X/Y/menu buttons):
 
@@ -41,12 +155,12 @@ The same layout, with these differences (Index controllers have no X/Y/menu butt
 
 The left Y (Skills board) has no button on Index controllers.
 
-## Other controllers
+### Other controllers
 
 Runtimes that only offer the Khronos simple controller give a trigger (select), a menu button and the poses: the laser
 pointer and menus work, gameplay buttons don't.
 
-## Hands and gestures
+### Hands and gestures
 
 These work with any controller.
 
@@ -75,7 +189,7 @@ shelving work with the hand row only.
 **Row mode** (`HandMode = row`): the game's bottle row follows the left hand. Tilt the left hand to pour, swing it
 with the grip closed and let go to throw.
 
-## Details
+### Details
 
 - Sticks have a radial deadzone of 0.15.
 - Snap turn and bottle selection fire once per push and re-arm when the stick returns near the centre.

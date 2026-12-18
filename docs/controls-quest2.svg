@@ -1,0 +1,108 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1440 800" width="1440" height="800" font-family="system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif">
+<style>
+.t{font-size:16px;font-weight:700;fill:#1d2230}
+.l{font-size:14.5px;fill:#2a3040}
+.m{font-size:13.5px;fill:#5b6b8c;font-style:italic}
+.h{font-size:26px;font-weight:700;fill:#1d2230}
+.s{font-size:14.5px;fill:#4a5263}
+.k{font-size:15px;font-weight:700;fill:#fff;text-anchor:middle;dominant-baseline:central}
+.lead{stroke:#9aa1ad;stroke-width:1.4;fill:none}
+.body{fill:#2e333d}
+.ring{fill:none;stroke:#3b414d;stroke-width:22}
+.btn{fill:#5a6170;stroke:#7a8192;stroke-width:1.5}
+.stick{fill:#1c1f25;stroke:#7a8192;stroke-width:2}
+.trig{fill:#e0a33a;stroke:#9c6c1c;stroke-width:1.5}
+.grip{fill:#4f9d8f;stroke:#2c6a5e;stroke-width:1.5}
+</style>
+<rect width="1440" height="800" fill="#faf9f6"/>
+<text x="40" y="52" class="h">Quest 2 controls: planned layout (right-handed)</text>
+<text x="40" y="80" class="s">Black: in the lab. <tspan class="m">Blue italic: in menus.</tspan>  Trigger (orange) and grip (green) sit under the fingers, drawn here beside the handle.</text>
+<circle cx="550" cy="210" r="108" class="ring"/>
+<path class="body" d="M498,290 C490,430 500,580 522,635 Q560,660 598,635 C620,580 630,430 622,290 Z"/>
+<ellipse cx="560" cy="270" rx="92" ry="78" class="body"/>
+<path class="trig" d="M638,280 q34,10 30,62 q-4,14 -20,6 q2,-30 -10,-58 Z"/>
+<rect x="624" y="380" width="24" height="140" rx="11" class="grip"/>
+<circle cx="532" cy="255" r="30" class="stick"/><circle cx="532" cy="255" r="18" fill="#2a2e36" stroke="#4a505c"/>
+<circle cx="602" cy="238" r="17" class="btn"/><text x="602" y="238" class="k">Y</text>
+<circle cx="590" cy="288" r="17" class="btn"/><text x="590" y="288" class="k">X</text>
+<circle cx="564" cy="320" r="10" class="btn"/>
+<text x="564" y="321" class="k" style="font-size:12px">≡</text>
+<text x="560" y="690" class="t" text-anchor="middle">Left controller</text>
+<circle cx="890" cy="210" r="108" class="ring"/>
+<path class="body" d="M818,290 C810,430 820,580 842,635 Q880,660 918,635 C940,580 950,430 942,290 Z"/>
+<ellipse cx="880" cy="270" rx="92" ry="78" class="body"/>
+<path class="trig" d="M802,280 q-34,10 -30,62 q4,14 20,6 q-2,-30 10,-58 Z"/>
+<rect x="792" y="380" width="24" height="140" rx="11" class="grip"/>
+<circle cx="908" cy="255" r="30" class="stick"/><circle cx="908" cy="255" r="18" fill="#2a2e36" stroke="#4a505c"/>
+<circle cx="838" cy="238" r="17" class="btn"/><text x="838" y="238" class="k">B</text>
+<circle cx="850" cy="288" r="17" class="btn"/><text x="850" y="288" class="k">A</text>
+<circle cx="876" cy="320" r="10" class="btn"/>
+<ellipse cx="876" cy="320" rx="5" ry="3.5" fill="none" stroke="#fff" stroke-width="1.6"/>
+<text x="880" y="690" class="t" text-anchor="middle">Right controller</text>
+<text x="40" y="130" class="t">Y</text>
+<text x="40" y="150" class="l">Next bottle</text>
+<polyline class="lead" points="340,125 370,125 585.8,230.1"/>
+<circle cx="585.8" cy="230.1" r="4" fill="#e04f3a" stroke="#fff" stroke-width="1.5"/>
+<text x="40" y="194" class="t">Thumbstick</text>
+<text x="40" y="214" class="l">Move</text>
+<text x="40" y="234" class="l">Click: sprint</text>
+<text x="40" y="254" class="m">Navigate</text>
+<polyline class="lead" points="340,189 370,189 504.2,243.7"/>
+<circle cx="504.2" cy="243.7" r="4" fill="#e04f3a" stroke="#fff" stroke-width="1.5"/>
+<text x="40" y="298" class="t">X</text>
+<text x="40" y="318" class="l">Previous bottle</text>
+<polyline class="lead" points="340,293 370,293 572.0,288.4"/>
+<circle cx="572.0" cy="288.4" r="4" fill="#e04f3a" stroke="#fff" stroke-width="1.5"/>
+<text x="40" y="362" class="t">Menu ≡</text>
+<text x="40" y="382" class="l">Pause</text>
+<text x="40" y="402" class="m">Resume</text>
+<polyline class="lead" points="340,357 370,357 553.2,322.1"/>
+<circle cx="553.2" cy="322.1" r="4" fill="#e04f3a" stroke="#fff" stroke-width="1.5"/>
+<text x="40" y="446" class="t">Trigger (index finger)</text>
+<text x="40" y="466" class="l">Interact at the left laser: grab into</text>
+<text x="40" y="486" class="l">the belt, shelve, vats, pet the cat</text>
+<text x="40" y="506" class="m">Click with the left laser</text>
+<polyline class="lead" points="340,441 370,441 660.0,312.0"/>
+<circle cx="660.0" cy="312.0" r="4" fill="#e04f3a" stroke="#fff" stroke-width="1.5"/>
+<text x="40" y="550" class="t">Grip (middle finger)</text>
+<text x="40" y="570" class="l">Grab into the left hand: the bottle it</text>
+<text x="40" y="590" class="l">touches, else the one its laser hits</text>
+<text x="40" y="610" class="l">Let go: drop, shelve, hang back, throw</text>
+<polyline class="lead" points="340,545 370,545 636.0,450.0"/>
+<circle cx="636.0" cy="450.0" r="4" fill="#e04f3a" stroke="#fff" stroke-width="1.5"/>
+<text x="1100" y="130" class="t">B</text>
+<text x="1100" y="150" class="l">Duck (toggle)</text>
+<text x="1100" y="170" class="m">Cancel / back</text>
+<polyline class="lead" points="1086,125 1056,125 854.0,229.7"/>
+<circle cx="854.0" cy="229.7" r="4" fill="#e04f3a" stroke="#fff" stroke-width="1.5"/>
+<text x="1100" y="214" class="t">Thumbstick</text>
+<text x="1100" y="234" class="l">← → snap turn    ↓ undo    ↑ free</text>
+<text x="1100" y="254" class="l">Click (tap): skills board</text>
+<text x="1100" y="274" class="l">Hold click 1 s, stick centred: recenter</text>
+<text x="1100" y="294" class="m">Navigate; on the skills board ↑ ↓ zoom</text>
+<polyline class="lead" points="1086,209 1056,209 936.6,246.1"/>
+<circle cx="936.6" cy="246.1" r="4" fill="#e04f3a" stroke="#fff" stroke-width="1.5"/>
+<text x="1100" y="338" class="t">A</text>
+<text x="1100" y="358" class="l">Jump</text>
+<text x="1100" y="378" class="m">Submit</text>
+<polyline class="lead" points="1086,333 1056,333 867.6,291.8"/>
+<circle cx="867.6" cy="291.8" r="4" fill="#e04f3a" stroke="#fff" stroke-width="1.5"/>
+<text x="1100" y="422" class="t">Meta button</text>
+<text x="1100" y="442" class="l">Headset menu (not passed to the game)</text>
+<polyline class="lead" points="1086,417 1056,417 885.7,325.2"/>
+<circle cx="885.7" cy="325.2" r="4" fill="#e04f3a" stroke="#fff" stroke-width="1.5"/>
+<text x="1100" y="486" class="t">Trigger (index finger)</text>
+<text x="1100" y="506" class="l">Interact at the right laser; aimed at a</text>
+<text x="1100" y="526" class="l">table or the floor: set the bottle down</text>
+<text x="1100" y="546" class="m">Click with the right laser</text>
+<polyline class="lead" points="1086,481 1056,481 780.0,312.0"/>
+<circle cx="780.0" cy="312.0" r="4" fill="#e04f3a" stroke="#fff" stroke-width="1.5"/>
+<text x="1100" y="590" class="t">Grip (middle finger)</text>
+<text x="1100" y="610" class="l">Grab into the right hand</text>
+<text x="1100" y="630" class="l">(same as the left grip)</text>
+<polyline class="lead" points="1086,585 1056,585 804.0,450.0"/>
+<circle cx="804.0" cy="450.0" r="4" fill="#e04f3a" stroke="#fff" stroke-width="1.5"/>
+<line x1="40" y1="712" x2="1400" y2="712" stroke="#ddd9cf"/>
+<text x="40" y="740" class="s"><tspan font-weight="700">Hands:</tspan> tilt a held bottle to pour (into the other hand, a vat or a shelved bottle) · swing and let go to throw · let go near the belt to hang it back.</text>
+<text x="40" y="766" class="s"><tspan font-weight="700">Left-handed</tspan> (<tspan font-family="monospace">LeftHanded = true</tspan>): every row swaps sides, except Menu ≡, which exists on the left controller only.</text>
+</svg>
