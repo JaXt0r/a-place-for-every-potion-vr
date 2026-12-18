@@ -220,6 +220,54 @@ namespace PotionVR.Test
                 }
                 case "aimdebug":
                     PotionVR.Hands.ControllerAim.Debug = a[1] == "1";
+                    PotionVR.Hands.HandGestures.Debug = a[1] == "1";
+                    break;
+                case "handslot":
+                {
+                    // handslot <i>: the game's number-key hand slot action (HeroHandSlotResolver), called directly
+                    var hero = VRRig.Hero;
+                    var resolver = hero != null ? hero.GetComponentInChildren<Il2CppCodeBase.Components.Hero.HeroHandSlotResolver>() : null;
+                    if (resolver == null) { Fail("handslot: no resolver"); break; }
+                    Log.Msg($"[test] handslot {a[1]} (can resolve {resolver.CanResolve()})");
+                    resolver.HandSlot_Performed(int.Parse(a[1]));
+                    break;
+                }
+                case "grabuid":
+                {
+                    // grabuid <uid>: HeroPotionPicker.Grab called directly (physical-grab research)
+                    var hero = VRRig.Hero;
+                    foreach (var potion in UnityEngine.Object.FindObjectsByType<Il2CppCodeBase.Components.Potions.PotionFacade>(FindObjectsSortMode.None))
+                    {
+                        if (potion.Uid != int.Parse(a[1])) continue;
+                        var slot = potion.GetComponentInParent<Il2CppCodeBase.Components.Slots.SlotFacade>();
+                        var dist = (potion.transform.position - hero.transform.position).magnitude;
+                        var ok = hero._picker.Grab(potion, slot);
+                        Log.Msg($"[test] grabuid {a[1]}: Grab -> {ok} (slot {(slot != null ? slot.name : "-")}, {dist:F1} m away)");
+                    }
+                    break;
+                }
+                case "overlap":
+                {
+                    // overlap <uid> <radius>: what a sphere at the potion finds (physical-grab research)
+                    foreach (var potion in UnityEngine.Object.FindObjectsByType<Il2CppCodeBase.Components.Potions.PotionFacade>(FindObjectsSortMode.None))
+                    {
+                        if (potion.Uid != int.Parse(a[1])) continue;
+                        var hits = Physics.OverlapSphere(potion.transform.position + Vector3.up * 0.08f, F(a[2]), ~0, QueryTriggerInteraction.Collide);
+                        var sb = new System.Text.StringBuilder($"[test] overlap at {a[1]}:");
+                        foreach (var h in hits)
+                        {
+                            var pf = h.GetComponentInParent<Il2CppCodeBase.Components.Potions.PotionFacade>();
+                            sb.Append($"\n  {Diagnostics.Path(h.transform)} layer={h.gameObject.layer} trigger={h.isTrigger} potion={(pf != null ? pf.Uid.ToString() : "-")}");
+                        }
+                        Log.Msg(sb.ToString());
+                    }
+                    break;
+                }
+                case "liquid":
+                    PotionVR.Test.Mechanics.Of(int.Parse(a[1]));
+                    break;
+                case "mech":
+                    PotionVR.Test.Mechanics.Dump(a.Length > 1 ? int.Parse(a[1]) : 8);
                     break;
                 case "tree":
                 {
@@ -339,7 +387,25 @@ namespace PotionVR.Test
             var eye = VRRig.Camera != null ? VRRig.Camera.transform.position : hero.transform.position;
             var feet = hero.transform.position.y;
             var targets = new System.Collections.Generic.List<(float d, Vector3 p, string name)>();
-            if (kind.StartsWith("slot"))
+            if (kind.StartsWith("uid"))
+            {
+                // uid<n>: one potion or vat by its uid (n is ignored)
+                var uid = int.Parse(kind.Substring(3));
+                foreach (var potion in UnityEngine.Object.FindObjectsByType<Il2CppCodeBase.Components.Potions.PotionFacade>(FindObjectsSortMode.None))
+                    if (potion.Uid == uid)
+                    {
+                        var p = potion.transform.position + Vector3.up * 0.06f;
+                        targets.Add(((p - eye).magnitude, p, Diagnostics.Path(potion.transform)));
+                    }
+                foreach (var vat in UnityEngine.Object.FindObjectsByType<Il2CppCodeBase.Components.Vats.VatFacade>(FindObjectsSortMode.None))
+                    if (vat.Uid == uid)
+                    {
+                        var p = vat.transform.position + Vector3.up * 0.5f;
+                        targets.Add(((p - eye).magnitude, p, Diagnostics.Path(vat.transform)));
+                    }
+                n = 0;
+            }
+            else if (kind.StartsWith("slot"))
             {
                 foreach (var slot in UnityEngine.Object.FindObjectsByType<Il2CppCodeBase.Components.Slots.SlotFacade>(FindObjectsSortMode.None))
                 {

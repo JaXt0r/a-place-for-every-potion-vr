@@ -1,0 +1,34 @@
+# Hand slot actions (number keys): select, and pour between two held bottles. Changes the save.
+head 0 1.6 0 0 0 0
+wait 12
+tap right primary
+waitstate Playing 90
+wait 3
+hand left -0.2 1.3 0.35 -10 0 0
+# grab the full Swiftness beaker 3/4 from the shelf (hand: 3 of 3)
+walkto uid14000294 0 1.3 30
+wait 0.5
+aimat uid14000294
+wait 0.8
+tap right trigger 0.2
+wait 2
+mech 0
+log handslot 0 without a raised bottle
+handslot 0
+wait 1
+mech 0
+log handslot 2
+handslot 2
+wait 1
+mech 0
+log raise the selected (index 2, the Swiftness beaker) and handslot 1 (the empty beaker)
+tap right grip 0.2
+wait 1
+mech 0
+handslot 1
+wait 3
+mech 0
+liquid 14000294
+liquid 14000257
+screenshot handslot_pour
+quit

@@ -17,6 +17,7 @@ namespace PotionVR.Hands
         static readonly FlickThrow Flick = new();
         static readonly ButtonPulse Confirm = new();
         static readonly ButtonPulse Drop = new();
+        static readonly ButtonPulse Interact = new();
 
         static Vector3 _lastPos, _velocity;
         static bool _hasLast;
@@ -28,6 +29,8 @@ namespace PotionVR.Hands
         public static float TiltDegrees { get; private set; }
         public static Vector3 Velocity => _velocity;
         public static string LastThrow = "-";
+        /// <summary>Log gesture presses (tests).</summary>
+        public static bool Debug;
 
         static HandState Off => Settings.Mapper.LeftHanded ? VRInput.Right : VRInput.Left;
         static bool MainIsRight => !Settings.Mapper.LeftHanded;
@@ -65,8 +68,13 @@ namespace PotionVR.Hands
                 // Tilt: angle between the bottles' up (the grip's up, see HandView) and world up.
                 TiltDegrees = Vector3.Angle(off.Rotation * Vector3.up, Vector3.up);
                 var raised = AimTracker.Data != null && AimTracker.Data.RaisedPotion.Value != null;
-                if (Tilt.Update(TiltDegrees, AimTracker.PourMode == ePourMode.Raise, raised, CanPour(), dt))
+                var press = Tilt.Update(TiltDegrees, AimTracker.PourMode == ePourMode.Raise, raised, IsPourTarget(), dt);
+                if (press == TiltPress.Confirm)
                     Confirm.Request();
+                else if (press == TiltPress.Interact)
+                    Interact.Request();
+                if (press != TiltPress.None && Debug)
+                    Log.Msg($"tilt: {press} (tilt {TiltDegrees:F0}, mode {AimTracker.PourMode}, raised {raised}, aim {AimTracker.Target})");
 
                 if (Flick.Update(off.Grip, _velocity.magnitude, dt))
                     StartThrow();
@@ -78,6 +86,8 @@ namespace PotionVR.Hands
                 pad.RightTrigger = 1f;
             if (Drop.Tick())
                 pad.Buttons |= PadButton.East;
+            if (Interact.Tick())
+                pad.Buttons |= PadButton.West;
             if (pad.Turn != 0f)
             {
                 VRInput.Haptic(true, 0.1f, 0.02f);
@@ -88,9 +98,8 @@ namespace PotionVR.Hands
                 _throwing = null; // the drop did not happen (nothing selected, no room)
         }
 
-        /// <summary>A confirm press now pours: the game offers a confirm target, or the aim is on a pour target.</summary>
-        static bool CanPour() =>
-            AimTracker.Confirm != eAimTarget.None ||
+        /// <summary>Interact now pours: the aim is on a pour target (a shelved bottle counts only while raised).</summary>
+        static bool IsPourTarget() =>
             AimTracker.Target is eAimTarget.PourableVat or eAimTarget.PourableShelvedPotion or eAimTarget.PourableHolder;
 
         static void UpdateVelocity(in HandState off, bool active, float dt)

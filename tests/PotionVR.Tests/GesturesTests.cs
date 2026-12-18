@@ -6,20 +6,26 @@ namespace PotionVR.Tests
     public class TiltPourTests
     {
         const float Dt = 1f / 72f;
+        const TiltPress None = TiltPress.None, Confirm = TiltPress.Confirm, Interact = TiltPress.Interact;
 
-        static bool Step(TiltPour t, float tilt, bool raiseMode, bool raised, bool canPour, int frames = 1)
+        /// <summary>Runs frames; returns the first press seen (None if none).</summary>
+        static TiltPress Step(TiltPour t, float tilt, bool raiseMode, bool raised, bool pourTarget, int frames = 1)
         {
-            var pressed = false;
+            var first = None;
             for (var i = 0; i < frames; i++)
-                pressed |= t.Update(tilt, raiseMode, raised, canPour, Dt);
-            return pressed;
+            {
+                var p = t.Update(tilt, raiseMode, raised, pourTarget, Dt);
+                if (first == None)
+                    first = p;
+            }
+            return first;
         }
 
         [Fact]
         public void Upright_NeverPresses()
         {
             var t = new TiltPour();
-            Assert.False(Step(t, 10f, true, false, true, 200));
+            Assert.Equal(None, Step(t, 10f, true, false, true, 200));
             Assert.False(t.Tilted);
         }
 
@@ -27,74 +33,84 @@ namespace PotionVR.Tests
         public void RaiseMode_TiltRaisesOnce_ThenWaits()
         {
             var t = new TiltPour();
-            Assert.True(t.Update(120f, true, false, false, Dt));
+            Assert.Equal(Confirm, t.Update(120f, true, false, false, Dt));
             // the game has not raised it yet: no second press
-            Assert.False(Step(t, 120f, true, false, false, 100));
+            Assert.Equal(None, Step(t, 120f, true, false, false, 100));
         }
 
         [Fact]
-        public void RaiseMode_PoursOnce_WhenTargetAppears()
+        public void RaiseMode_PoursWithInteract_WhenTargetAppears()
         {
             var t = new TiltPour();
-            Assert.True(t.Update(120f, true, false, false, Dt)); // raise
-            Assert.False(Step(t, 120f, true, true, false, 30)); // raised, no target
-            Assert.True(Step(t, 120f, true, true, true, 30)); // target: pour
-            Assert.False(Step(t, 120f, true, true, true, 200)); // only once per tilt
+            Assert.Equal(Confirm, t.Update(120f, true, false, false, Dt)); // raise
+            Assert.Equal(None, Step(t, 120f, true, true, false, 30)); // raised, no target
+            Assert.Equal(Interact, Step(t, 120f, true, true, true, 30)); // target: pour
+            Assert.Equal(None, Step(t, 120f, true, true, true, 200)); // only once per tilt
         }
 
         [Fact]
-        public void RaiseMode_AlreadyRaised_PoursWithoutExtraPress()
+        public void RaiseMode_AlreadyRaised_PoursWithoutRaising()
         {
             var t = new TiltPour();
-            Assert.True(t.Update(120f, true, true, true, Dt));
-            Assert.False(Step(t, 120f, true, true, true, 100));
+            Assert.Equal(Interact, t.Update(120f, true, true, true, Dt));
+            Assert.Equal(None, Step(t, 120f, true, true, true, 100));
+        }
+
+        [Fact]
+        public void RaiseMode_NotRaised_RaisesBeforePouring()
+        {
+            // a vat is a pour target even before raising, but Raise mode raises first (the game's own flow)
+            var t = new TiltPour();
+            Assert.Equal(Confirm, t.Update(120f, true, false, true, Dt));
+            Assert.Equal(Interact, Step(t, 120f, true, true, true, 30));
         }
 
         [Fact]
         public void PressesAreSpacedByTheGap()
         {
             var t = new TiltPour { PressGap = 0.25f };
-            Assert.True(t.Update(120f, true, false, false, Dt)); // raise at t=0
+            Assert.Equal(Confirm, t.Update(120f, true, false, false, Dt)); // raise at t=0
             // raised and a target right away: the pour press must wait for the gap
-            Assert.False(Step(t, 120f, true, true, true, 10)); // ~0.14 s
-            Assert.True(Step(t, 120f, true, true, true, 20));
+            Assert.Equal(None, Step(t, 120f, true, true, true, 10)); // ~0.14 s
+            Assert.Equal(Interact, Step(t, 120f, true, true, true, 20));
         }
 
         [Fact]
-        public void Untilt_LowersWhatTheGestureRaised_WhenNothingPoured()
+        public void Untilt_LowersWhatTheGestureRaised()
         {
             var t = new TiltPour();
-            Assert.True(t.Update(120f, true, false, false, Dt));
+            Assert.Equal(Confirm, t.Update(120f, true, false, false, Dt));
             Step(t, 120f, true, true, false, 30);
-            Assert.True(t.Update(30f, true, true, false, Dt)); // lower again
+            Assert.Equal(Confirm, t.Update(30f, true, true, false, Dt)); // lower again
             Assert.False(t.Tilted);
         }
 
         [Fact]
-        public void Untilt_KeepsRaised_IfAPressWouldPour()
+        public void Untilt_AfterPour_StillLowers_WhenTheBottleStayedRaised()
         {
-            var t = new TiltPour();
-            Assert.True(t.Update(120f, true, false, false, Dt));
-            Step(t, 120f, true, true, false, 30);
-            Assert.False(t.Update(30f, true, true, true, Dt));
-        }
-
-        [Fact]
-        public void Untilt_AfterPour_DoesNotPress()
-        {
+            // the game keeps a bottle raised after a pour (raiseSurvivesPour)
             var t = new TiltPour();
             t.Update(120f, true, false, false, Dt);
             Step(t, 120f, true, true, false, 30);
-            Assert.True(Step(t, 120f, true, true, true, 30));
-            Assert.False(t.Update(30f, true, true, false, Dt));
+            Assert.Equal(Interact, Step(t, 120f, true, true, true, 30));
+            Assert.Equal(Confirm, t.Update(30f, true, true, false, Dt));
+        }
+
+        [Fact]
+        public void Untilt_NothingToLower_WhenTheGameLoweredIt()
+        {
+            var t = new TiltPour();
+            t.Update(120f, true, false, false, Dt);
+            Step(t, 120f, true, true, true, 30);
+            Assert.Equal(None, t.Update(30f, true, false, false, Dt));
         }
 
         [Fact]
         public void Untilt_DoesNotLowerABottleRaisedBeforeTheGesture()
         {
             var t = new TiltPour();
-            Assert.False(Step(t, 120f, true, true, false, 30)); // raised by the player, no target
-            Assert.False(t.Update(30f, true, true, false, Dt));
+            Assert.Equal(None, Step(t, 120f, true, true, false, 30)); // raised by the player, no target
+            Assert.Equal(None, t.Update(30f, true, true, false, Dt));
         }
 
         [Fact]
@@ -102,27 +118,27 @@ namespace PotionVR.Tests
         {
             var t = new TiltPour();
             t.Update(120f, true, false, false, Dt);
-            Assert.False(Step(t, 80f, true, true, false, 50)); // between 60 and 100: still tilted
+            Assert.Equal(None, Step(t, 80f, true, true, false, 50)); // between 60 and 100: still tilted
             Assert.True(t.Tilted);
-            Assert.False(Step(t, 80f, true, true, false, 50));
+            Assert.Equal(None, Step(t, 80f, true, true, false, 50));
         }
 
         [Fact]
         public void DirectMode_PoursOnlyWithTarget()
         {
             var t = new TiltPour();
-            Assert.False(Step(t, 120f, false, false, false, 50));
-            Assert.True(Step(t, 120f, false, false, true, 5));
-            Assert.False(Step(t, 120f, false, false, true, 100));
+            Assert.Equal(None, Step(t, 120f, false, false, false, 50));
+            Assert.Equal(Interact, Step(t, 120f, false, false, true, 5));
+            Assert.Equal(None, Step(t, 120f, false, false, true, 100));
         }
 
         [Fact]
         public void NewTilt_CanPourAgain()
         {
             var t = new TiltPour();
-            Assert.True(t.Update(120f, false, false, true, Dt));
+            Assert.Equal(Interact, t.Update(120f, false, false, true, Dt));
             t.Update(20f, false, false, true, Dt);
-            Assert.True(Step(t, 120f, false, false, true, 30));
+            Assert.Equal(Interact, Step(t, 120f, false, false, true, 30));
         }
     }
 

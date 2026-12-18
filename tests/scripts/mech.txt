@@ -1,0 +1,7 @@
+head 0 1.6 0 0 0 0
+wait 12
+tap right primary
+waitstate Playing 90
+wait 3
+mech 15
+quit

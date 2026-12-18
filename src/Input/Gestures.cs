@@ -2,14 +2,24 @@ using System;
 
 namespace PotionVR.Input
 {
+    /// <summary>What a gesture wants pressed this frame.</summary>
+    public enum TiltPress
+    {
+        None,
+        /// <summary>PotionConfirm: raises the selected bottle, or lowers a raised one (a toggle).</summary>
+        Confirm,
+        /// <summary>Interact: the game's context action, which pours when the aim is on a pour target.</summary>
+        Interact,
+    }
+
     /// <summary>
-    /// Tilt the off hand (the bottles) to pour. The game pours with its PotionConfirm action: in "Raise" pour mode the
-    /// first press lifts the selected bottle, and a press with a pourable target aimed at pours it (a press with no
-    /// target lowers it again); in "Direct" mode a press pours straight at the aimed target.
+    /// Tilt the off hand (the bottles) to pour. Verified against the game (pour tests): PotionConfirm only toggles the
+    /// selected bottle raised/lowered; the pour itself is Interact while the aim is on a pour target. A vat is a pour
+    /// target as is; a shelved bottle only once the selected bottle is raised (before that, Interact grabs it).
     ///
-    /// Tilting past <see cref="EnterDegrees"/> lifts the bottle (Raise mode) and pours once as soon as the aim offers a
-    /// target. Straightening the hand below <see cref="ExitDegrees"/> lowers a bottle this gesture lifted, if nothing
-    /// was poured and nothing pourable is aimed at (a press then would pour).
+    /// Tilting past <see cref="EnterDegrees"/> raises the selected bottle (Raise mode) and presses Interact once as soon
+    /// as the aim is on a pour target. Straightening below <see cref="ExitDegrees"/> lowers a bottle this gesture
+    /// raised.
     /// </summary>
     public sealed class TiltPour
     {
@@ -23,51 +33,50 @@ namespace PotionVR.Input
 
         public bool Tilted => _tilted;
 
-        /// <summary>Returns true when a PotionConfirm press should be sent this frame.</summary>
         /// <param name="tiltDegrees">Angle between the bottles' up axis and world up.</param>
-        /// <param name="raiseMode">The game's pour mode is Raise (else Direct).</param>
+        /// <param name="raiseMode">The game's pour mode is Raise (else Direct: no raising needed).</param>
         /// <param name="raised">A bottle is raised.</param>
-        /// <param name="canPour">A press now would pour (the game's confirm target is not None).</param>
-        public bool Update(float tiltDegrees, bool raiseMode, bool raised, bool canPour, float dt)
+        /// <param name="pourTarget">The aim is on a pour target now (Interact would pour).</param>
+        public TiltPress Update(float tiltDegrees, bool raiseMode, bool raised, bool pourTarget, float dt)
         {
             _cooldown -= dt;
 
             if (!_tilted)
             {
                 if (tiltDegrees < EnterDegrees)
-                    return false;
+                    return TiltPress.None;
                 _tilted = true;
                 _weRaised = _poured = false;
             }
             else if (tiltDegrees <= ExitDegrees)
             {
                 _tilted = false;
-                var lower = raiseMode && _weRaised && !_poured && raised && !canPour;
+                var lower = _weRaised && raised;
                 _weRaised = false;
-                return lower && Press();
+                return lower ? Press(TiltPress.Confirm) : TiltPress.None;
             }
 
             if (_cooldown > 0f || _poured)
-                return false;
+                return TiltPress.None;
             if (raiseMode && !raised)
             {
                 if (_weRaised)
-                    return false; // pressed already; wait for the game to raise it
+                    return TiltPress.None; // pressed already; wait for the game to raise it
                 _weRaised = true;
-                return Press();
+                return Press(TiltPress.Confirm);
             }
-            if (canPour)
+            if (pourTarget)
             {
                 _poured = true;
-                return Press();
+                return Press(TiltPress.Interact);
             }
-            return false;
+            return TiltPress.None;
         }
 
-        bool Press()
+        TiltPress Press(TiltPress p)
         {
             _cooldown = PressGap;
-            return true;
+            return p;
         }
     }
 
