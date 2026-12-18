@@ -1,0 +1,44 @@
+# Main menu with real-controller conventions: noisy sensors, grip and aim poses apart, the game's XR input devices.
+# Checks the trigger activates (not only selects) a menu entry, the desktop view modes and the settings hot reload.
+log menu_real test start
+noise 1
+quest 40
+debuginput 1
+head 0 1.6 0 0 0 0
+wait 14
+expect xr=Running
+expect xrdevices=disabled
+uidump
+# point at "Settings" with the aim pose (as in the pointer test) and click with the trigger
+hand right 0.2 1.3 0.3 0.4 -8.75 0
+wait 0.8
+screenshot mr_hover
+trigger right 0.7
+wait 0.05
+trigger right 1
+wait 0.15
+trigger right 0.2
+wait 0.05
+trigger right 0
+wait 1.5
+screenshot mr_settings
+expect window=Settings
+tap right secondary
+wait 1.5
+# hot reload: edit the settings file, the value applies within a second
+setpref MenuWidth 1.5
+wait 1.6
+expect setting:MenuWidth=1.5
+setpref MenuWidth 1.9
+wait 1.6
+expect setting:MenuWidth=1.9
+# desktop views
+desktopview spectator
+wait 1
+screenshot mr_spectator
+desktopview off
+wait 1
+desktopview mirror
+wait 1
+screenshot mr_mirror
+quit

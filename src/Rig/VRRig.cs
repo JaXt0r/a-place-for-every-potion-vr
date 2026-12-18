@@ -41,7 +41,15 @@ namespace PotionVR.Rig
         /// <summary>A menu is up (main menu, pause, skills...): UI is world-locked, sticks navigate.</summary>
         public static bool MenuOpen => !GameState.InGameplay;
 
-        public static void RequestRecenter() => _recenterPending = true;
+        static string _recenterReason = "start";
+
+        public static void RequestRecenter(string reason = "auto")
+        {
+            _recenterPending = true;
+            _recenterReason = reason;
+            if (reason == "button")
+                RecenterCount++;
+        }
 
         public static void Forget()
         {
@@ -55,6 +63,8 @@ namespace PotionVR.Rig
 
         /// <summary>The virtual duck lowers view, hands and belt by this much (metres), see <see cref="PotionVR.Input.Duck"/>.</summary>
         public static float DuckOffset;
+        /// <summary>Recenters so far (tests and diagnostics).</summary>
+        public static int RecenterCount;
 
         public static Vector3 TrackingToWorld(Vector3 trackingPos) =>
             (_main?.GamePosition ?? Vector3.zero) + TrackingToWorldRotation * (trackingPos - _origin) + Vector3.down * DuckOffset;
@@ -132,7 +142,8 @@ namespace PotionVR.Rig
             var headYaw = Flat(VRInput.HeadRotation);
             var hero = Hero;
             Yaw = InLevel && hero != null ? Flat(hero.transform.rotation) - headYaw : -headYaw;
-            Log.Msg($"rig: recentered (yaw {Yaw:F0}, in level {InLevel})");
+            Log.Msg($"rig: recentered by {_recenterReason} (yaw {Yaw:F0}, in level {InLevel})");
+            _recenterReason = "auto";
         }
 
         /// <summary>Yaw of a rotation's forward direction (robust when looking up or down).</summary>

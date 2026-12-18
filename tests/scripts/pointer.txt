@@ -27,6 +27,7 @@ screenshot p_click_down
 trigger right 0
 wait 1.5
 screenshot p_settings_open
+expect window=Settings
 # cancel (B) closes the settings without changes
 tap right secondary
 wait 1.5

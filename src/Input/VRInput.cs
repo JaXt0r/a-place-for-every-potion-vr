@@ -35,6 +35,18 @@ namespace PotionVR.Input
         public static Vector3 SimHeadPosition = new(0f, 1.6f, 0f);
         public static Quaternion SimHeadRotation = Quaternion.identity;
         public static HandState SimLeft = HandState.Idle, SimRight = HandState.Idle;
+        /// <summary>
+        /// Simulated sensor noise like real controllers: grip and trigger rest a little above zero and flicker, sticks
+        /// drift, poses tremble. 0 = exact values (default), 1 = typical Quest Touch noise.
+        /// </summary>
+        public static float SimNoise;
+        /// <summary>
+        /// Simulated controller geometry: when not zero, the grip pose is derived from the aim pose the way a real Touch
+        /// controller reports them (the grip pitched by this many degrees against the aim ray, and a few centimetres
+        /// behind/below it), instead of both being the same pose. Test scripts set "hand" as the aim pose.
+        /// </summary>
+        public static float SimGripPitch;
+        static readonly System.Random _rng = new(1234);
 
         public static void Update()
         {
@@ -46,8 +58,8 @@ namespace PotionVR.Input
                 HeadTracked = true;
                 HeadPosition = SimHeadPosition;
                 HeadRotation = SimHeadRotation;
-                Left = SimLeft;
-                Right = SimRight;
+                Left = Noisy(SimLeft);
+                Right = Noisy(SimRight);
                 return;
             }
 
@@ -62,6 +74,31 @@ namespace PotionVR.Input
 
             Left = ReadHand(XRDevices.Hand(false));
             Right = ReadHand(XRDevices.Hand(true));
+        }
+
+        static float Rnd(float amplitude) => (float)(_rng.NextDouble() * 2.0 - 1.0) * amplitude;
+
+        static HandState Noisy(HandState h)
+        {
+            if (SimGripPitch != 0f)
+            {
+                h.Rotation = h.AimRotation * Quaternion.Euler(SimGripPitch, 0f, 0f);
+                h.Position = h.AimPosition + h.AimRotation * new Vector3(0f, -0.03f, -0.05f);
+            }
+            var n = SimNoise;
+            if (n <= 0f)
+                return h;
+            // resting fingers: squeeze and trigger read a few percent, flickering every frame
+            h.Grip = Mathf.Clamp01(h.Grip + n * (0.04f + Rnd(0.03f)));
+            h.Trigger = Mathf.Clamp01(h.Trigger + n * (0.015f + Rnd(0.015f)));
+            h.Stick += new Vector2(Rnd(0.04f), Rnd(0.04f)) * n;
+            var tremble = Quaternion.Euler(Rnd(0.4f) * n, Rnd(0.4f) * n, Rnd(0.4f) * n);
+            h.Rotation = h.Rotation * tremble;
+            h.AimRotation = h.AimRotation * tremble;
+            var shift = new Vector3(Rnd(0.001f), Rnd(0.001f), Rnd(0.001f)) * n;
+            h.Position += shift;
+            h.AimPosition += shift;
+            return h;
         }
 
         static HandState ReadHand(ulong id)
@@ -89,6 +126,11 @@ namespace PotionVR.Input
 
         public static void Haptic(bool right, float amplitude, float seconds)
         {
+            amplitude *= Settings.HapticStrength;
+            if (amplitude <= 0f)
+                return;
+            if (Settings.DebugInput)
+                Log.Msg($"input: haptic {(right ? "right" : "left")} {amplitude:F2} for {seconds * 1000f:F0} ms");
             if (!Simulated && XRDevices.Ready)
                 XRDevices.Haptic(XRDevices.Hand(right), amplitude, seconds);
         }

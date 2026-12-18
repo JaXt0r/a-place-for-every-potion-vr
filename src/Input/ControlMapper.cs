@@ -39,6 +39,8 @@ namespace PotionVR.Input
         public bool LeftHanded;
         public float Deadzone = 0.15f;
         public float RecenterHoldSeconds = 1f;
+        /// <summary>The stick must be within this deflection while its click is held for a recenter.</summary>
+        public float RecenterMaxStick = 0.5f;
     }
 
     /// <summary>
@@ -117,8 +119,10 @@ namespace PotionVR.Input
             if (off.Secondary) o.Buttons |= PadButton.Select;
             if (off.Menu || main.Menu) o.Buttons |= PadButton.Start;
 
-            // Recenter: hold the main stick click.
-            if (main.StickClick)
+            // Recenter: hold the main stick click with the stick centred. Pushing the stick hard (ducking, turning) often
+            // clicks it as well; that must not recenter.
+            var centred = main.StickX * main.StickX + main.StickY * main.StickY < _s.RecenterMaxStick * _s.RecenterMaxStick;
+            if (main.StickClick && centred)
             {
                 _recenterHeld += deltaTime;
                 if (!_recenterFired && _recenterHeld >= _s.RecenterHoldSeconds)
@@ -127,11 +131,13 @@ namespace PotionVR.Input
                     _recenterFired = true;
                 }
             }
-            else
+            else if (!main.StickClick)
             {
                 _recenterHeld = 0f;
                 _recenterFired = false;
             }
+            else
+                _recenterHeld = 0f; // clicked while pushed: start counting again once centred
 
             return o;
         }

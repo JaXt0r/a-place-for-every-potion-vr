@@ -399,6 +399,30 @@ namespace PotionVR.Tests
         }
 
         [Fact]
+        public void Recenter_NotWhileStickPushed_DuckingClicksDoNotRecenter()
+        {
+            // A stick pushed hard down (duck) often clicks too: no recenter however long it is held.
+            var m = Mapper();
+            var pushedAndClicked = new PadIn { StickClick = true, StickY = -1f };
+            for (var i = 0; i < 20; i++)
+                Assert.False(Play(m, pushedAndClicked, dt: 0.25f).Recenter);
+        }
+
+        [Fact]
+        public void Recenter_CountsOnlyCentredTime()
+        {
+            var m = Mapper(); // 1 s
+            var pushed = new PadIn { StickClick = true, StickX = 0.9f };
+            var centred = new PadIn { StickClick = true, StickX = 0.1f };
+            for (var i = 0; i < 3; i++)
+                Assert.False(Play(m, centred, dt: 0.25f).Recenter); // 0.75 s centred
+            Assert.False(Play(m, pushed, dt: 0.25f).Recenter);      // pushed: count restarts
+            for (var i = 0; i < 3; i++)
+                Assert.False(Play(m, centred, dt: 0.25f).Recenter);
+            Assert.True(Play(m, centred, dt: 0.25f).Recenter);
+        }
+
+        [Fact]
         public void Recenter_HoldTimeFromSettings_AndWorksInMenus()
         {
             var m = Mapper(new MapperSettings { RecenterHoldSeconds = 0.5f });

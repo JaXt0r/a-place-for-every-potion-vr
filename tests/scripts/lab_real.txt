@@ -1,0 +1,60 @@
+# Lab with real-controller conventions: aim straight down at a floor bottle while looking ahead, duck with the stick
+# pushed down hard enough to click it, the belt in view at 45 degrees, belt height hot reload.
+# Continues the save: back it up first and restore it afterwards.
+log lab_real test start
+head 0 1.6 0 0 0 0
+wait 12
+tap right primary
+waitstate Playing 90
+wait 3
+noise 1
+quest 40
+debuginput 1
+expect inlevel=true
+walkto potion 0 0.8 20
+wait 1.5
+# head looks ahead, the controller (aim pose) 60 cm above a floor bottle points straight down
+head 0 1.6 0 0 0 0
+handat right potion 0 0.6
+handrot right 90 0 0
+wait 0.6
+aimcheck 6
+# (the save holds bottles: with a full hand the game targets surfaces, not bottles)
+screenshot lr_aim_down
+handrot right 80 30 0
+wait 0.4
+aimcheck
+# duck: stick pushed down so hard that it clicks, held 2 s: ducks, never recenters
+hand right 0.25 1.1 0.3 10 0 0
+stick right 0.05 -1
+button right stick 1
+wait 2
+expect duck=down
+expect recenters=0
+screenshot lr_ducked
+button right stick 0
+stick right 0 0
+wait 0.6
+expect duck=up
+# a clean click-and-hold with the stick centred recenters
+button right stick 1
+wait 1.3
+button right stick 0
+wait 0.3
+expect recenters=1
+# belt in view looking 45 degrees down
+hand left -0.25 1.0 0.3 0 0 0
+hand right 0.25 1.0 0.3 0 0 0
+head 0 1.6 0 45 0 0
+wait 0.8
+expect beltdrop=0.35
+screenshot lr_belt45
+# hot reload of the belt height
+setpref BeltBelowHead 0.25
+wait 1.6
+expect beltdrop=0.25
+screenshot lr_belt45_higher
+setpref BeltBelowHead 0.35
+wait 1.6
+expect beltdrop=0.35
+quit

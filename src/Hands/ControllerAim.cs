@@ -72,6 +72,10 @@ namespace PotionVR.Hands
                 _eyePos = _eye.position;
                 _eyeRot = _eye.rotation;
                 _eye.SetPositionAndRotation(pos, rot);
+                // What the game's aim sensor really gets (diagnostics compare it with the drawn ray).
+                LastGameRayOrigin = _eye.position;
+                LastGameRayDir = _eye.forward;
+                LastGameRayTime = UnityEngine.Time.unscaledTime;
             }
             var cam = VRRig.Camera;
             if (cam != null)
@@ -92,6 +96,8 @@ namespace PotionVR.Hands
         }
 
         public static bool Debug;
+        public static Vector3 LastGameRayOrigin, LastGameRayDir;
+        public static float LastGameRayTime = -1f;
         static float _nextDebug;
 
         internal static void Exit()

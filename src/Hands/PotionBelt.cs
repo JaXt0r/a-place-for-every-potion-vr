@@ -26,15 +26,15 @@ namespace PotionVR.Hands
     internal static class PotionBelt
     {
         public static readonly BeltSettings S = new();
-        /// <summary>Bottle size relative to the same bottle on a shelf.</summary>
-        public static float BottleScale = 1f;
-        /// <summary>Bottle pivot relative to the grip pose (controller space): the bottle stands in the fist.</summary>
-        public static Vector3 HoldOffset = new(0f, -0.06f, 0f);
+        /// <summary>Bottle size relative to the same bottle on a shelf (setting BottleScale).</summary>
+        static float BottleScale => Settings.BottleScale;
+        /// <summary>Bottle pivot relative to the grip pose (controller space): the bottle stands in the fist (setting BottleOffset*).</summary>
+        static Vector3 HoldOffset => Settings.BottleOffset;
         /// <summary>Mouth above the pivot.</summary>
         public const float MouthHeight = 0.13f;
-        public const float ShelveRadius = 0.15f;
-        public const float GrabRadius = 0.1f;
-        public const float ThrowSpeed = 1.8f;
+        static float ShelveRadius => Settings.ShelveRadius;
+        static float GrabRadius => Settings.GrabRadius;
+        static float ThrowSpeed => Settings.ThrowSpeed;
 
         public static bool Enabled => Settings.HandMode == "belt";
         public static bool Active { get; private set; }
@@ -297,7 +297,7 @@ namespace PotionVR.Hands
             var oh = other.Right ? VRInput.Right : VRInput.Left;
             HeldPose(oh, out var opos, out var orot);
             var top = opos + orot * (Vector3.up * MouthHeight);
-            return BeltMath.PourOver(ToN(Mouth(s)), ToN(top)) ? other.Potion : null;
+            return BeltMath.PourOver(ToN(Mouth(s)), ToN(top), Settings.PourOverRadius) ? other.Potion : null;
         }
 
         // ---- world grab ----

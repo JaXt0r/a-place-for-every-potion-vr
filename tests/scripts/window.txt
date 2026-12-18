@@ -1,0 +1,24 @@
+# Desktop window check: each desktop view mode for a while, so the real window can be captured from outside
+# (tools: tmp grab script). The log marks each phase.
+log window test start
+head 0 1.6 0 0 0 0
+wait 14
+log PHASE mirror-menu
+wait 6
+hand right 0.2 1.3 0.3 0.4 -8.75 0
+head 0 1.6 0 0 30 0
+log PHASE mirror-menu-turned
+wait 6
+desktopview spectator
+log PHASE spectator-menu
+wait 3
+screenshot win_spectator
+wait 5
+head 0 1.6 0 0 0 0
+desktopview off
+log PHASE off
+wait 6
+desktopview mirror
+log PHASE mirror-again
+wait 6
+quit

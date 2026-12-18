@@ -12,9 +12,9 @@ namespace PotionVR.Input
     public sealed class BeltSettings
     {
         /// <summary>Belt height below the head.</summary>
-        public float Drop = 0.55f;
+        public float Drop = 0.35f;
         /// <summary>Belt distance in front of the body.</summary>
-        public float Forward = 0.3f;
+        public float Forward = 0.35f;
         /// <summary>Distance between bottles along the belt.</summary>
         public float Spacing = 0.11f;
         /// <summary>The belt curves around the body: bottles further out sit further back (metres per metre squared).</summary>

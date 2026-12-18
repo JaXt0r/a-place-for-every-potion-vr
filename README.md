@@ -54,8 +54,8 @@ Right-handed layout; with `LeftHanded = true` the two hands swap roles.
 | Left stick click | Sprint | – | Sprint (left stick press) |
 | Right stick left/right | Turn (snap 30° or smooth) | Navigate | – (VR turn) / Navigate (right stick) |
 | Right stick up | Next bottle (one step per push; belt mode: a fallback) | Navigate | PotionSelectNext (right shoulder) |
-| Right stick down | Belt mode: duck while held (view, hands and belt go down 0.7 m). Row mode: previous bottle | Navigate | – (VR only) / PotionSelectPrevious (left shoulder) |
-| Right stick click, hold 1 s | Recenter | Recenter | – (VR only) |
+| Right stick down | Belt mode: duck while held (view, hands and belt go down 0.7 m; also when the stick clicks). Row mode: previous bottle | Navigate | – (VR only) / PotionSelectPrevious (left shoulder) |
+| Right stick click, hold 1 s with the stick centred | Recenter (a click while the stick is pushed, e.g. ducking, never recenters) | Recenter | – (VR only) |
 | Right trigger | Grab / place | – | Interact (West) |
 | Right grip (analog) | Belt mode: hold a bottle (see below). Row mode: raise / pour | – | – / PotionConfirm (right trigger) |
 | Left grip | Belt mode: hold a bottle. Row mode: hold, swing and let go to throw | – | – (VR only) |
@@ -141,20 +141,78 @@ Snap turn and bottle selection fire once per push and re-arm when the stick retu
 
 ## Settings
 
-Stored in `<game>/UserData/MelonPreferences.cfg`, section `[PotionVR]` (created on first start):
+All settings live in `<game>/UserData/MelonPreferences.cfg`, section `[PotionVR]` (written on first start, with a
+comment per key). **The file is re-read while the game runs:** edit and save it, and within about a second the log
+shows `settings reloaded: <key>=<value>, ...` and the new values apply. No restart is needed, except for `Enabled` and
+`Runtime`. Values out of range are clamped.
 
 | Key | Default | Meaning |
 |---|---|---|
-| `Enabled` | `true` | Start the game in VR. |
-| `Runtime` | `"default"` | `default`: the system's OpenXR runtime. `mock`: Unity's mock runtime (no headset; needs the mock DLLs from step 2). |
+| **General** | | |
+| `Enabled` | `true` | Start the game in VR (restart needed). |
+| `Runtime` | `"default"` | `default`: the system's OpenXR runtime. `mock`: Unity's mock runtime (no headset; needs the mock DLLs from step 2). Restart needed. |
 | `TestScript` | `""` | Developer testing: path of a test script to run (relative to the game folder). Empty: none. |
+| `HandMode` | `"belt"` | `belt`: bottles at the waist, taken out with either hand. `row`: the game's bottle row follows the left hand. Command line: `--vr-hands belt\|row`. |
+| `LeftHanded` | `false` | Swap the controller roles. |
+| `DebugInput` | `false` | Log the input state once per second, plus every click, turn, duck, recenter and vibration (see below). |
+| `GameCrosshair` | `false` | Show the game's centre crosshair. It sits where the head looks, while aiming follows the controller, so it is hidden by default. |
+| `DesktopView` | `"mirror"` | What the monitor shows: `mirror` (the left eye), `spectator` (experimental, not working yet: meant as a steadier camera with a wider view for people watching, but it currently shows only the background), `off`. |
+| **Turning** | | |
 | `SnapTurn` | `true` | Turn in steps (`true`) or smoothly (`false`). |
 | `SnapTurnDegrees` | `30` | Degrees per snap turn. |
 | `SmoothTurnDegreesPerSecond` | `120` | Smooth turn speed at full stick. |
-| `LeftHanded` | `false` | Swap the controller roles. |
-| `UiDistance` | `1.0` | Distance of menus and HUD in meters (for the world-locked menu panels; work in progress). |
-| `HandMode` | `"belt"` | `belt`: bottles at the waist, taken out with either hand. `row`: the game's bottle row follows the left hand. Command line: `--vr-hands belt\|row`. |
-| `DuckHeight` | `0.7` | How far the view goes down while ducking (right stick held down), in meters. |
+| **Menus** | | |
+| `MenuDistance` | `1.6` | Distance of the menu panels in metres (applies the next time a menu opens). |
+| `MenuWidth` | `1.9` | Width of the menu panels in metres (applies the next time a menu opens). |
+| **Belt** | | |
+| `BeltBelowHead` | `0.35` | Belt height below the eyes in metres, measured from the headset, so it stays at your waist when you crouch or duck. Smaller: higher. At 0.35 m below and 0.35 m ahead the belt sits 45° below straight ahead. |
+| `BeltForward` | `0.35` | Belt distance in front of the body in metres. |
+| `BeltSpacing` | `0.11` | Distance between bottles on the belt in metres. |
+| `BeltCurve` | `0.8` | How much the belt curves around the body (0: straight). |
+| `BeltFollowDegrees` | `30` | The belt turns with the body once the head looks more than this far away. |
+| `BeltTakeRadius` | `0.12` | A closing hand takes a belt bottle within this distance (m). |
+| **Bottles in the hand** | | |
+| `BottleScale` | `1` | Size of bottles on the belt and in the hands (1: as on the shelves). |
+| `BottleOffsetX` / `Y` / `Z` | `0` / `-0.06` / `0` | Bottle position relative to the grip in metres (right, up along the controller, forward). |
+| **Pouring, grabbing, throwing** | | |
+| `TiltPourDegrees` | `100` | Tilting a held bottle this far from upright starts pouring. |
+| `TiltStopDegrees` | `60` | Straightening below this stops pouring. |
+| `PourOverRadius` | `0.15` | Pouring into the other hand's bottle works within this distance (m). |
+| `GrabRadius` | `0.1` | An empty hand grabs a bottle in the world within this distance (m). |
+| `ShelveRadius` | `0.15` | Letting go next to a free shelf slot within this distance shelves the bottle (m). |
+| `ThrowSpeed` | `1.8` | Letting go while the hand moves faster than this (m/s) throws. |
+| **Ducking, feedback, spectator** | | |
+| `DuckHeight` | `0.7` | How far the view goes down while ducking (right stick held down), in metres. |
+| `DuckSeconds` | `0.15` | Time to duck down or stand up. |
+| `HapticStrength` | `1` | Vibration strength (0: off, up to 2). |
+| `SpectatorFov` | `75` | `DesktopView = spectator`: field of view in degrees. |
+| `SpectatorSmoothing` | `0.9` | `DesktopView = spectator`: how calm the camera is (0: follows the head exactly, 0.99: very slow). |
+
+**Desktop view.** Under Proton, Unity's own mirror view (the left eye copied to the game window) never reaches the
+window: the window is presented only about 20 times a second, on frames without that copy, so it stays black or
+frozen on the last loading screen. The mod therefore copies a picture into the window itself at the end of every
+frame:
+- `mirror`: the left eye, cropped to the window's shape.
+- `spectator`: a separate camera that renders into its own texture. Experimental: it currently draws only the
+  background, not the scene.
+- `off`: a black window.
+
+The log confirms it a few seconds after the start and after every change, for example
+`desktop view: mirror, ... copied to the window in 290/290 frames (source left eye 1680x1760)`.
+The window updates at about 20 fps, which is what Unity gives it while the headset runs.
+
+**DebugInput.** With `DebugInput = true` (switchable while playing), `MelonLoader/Latest.log` gets an `input:` block
+every second:
+- the head pose and both controllers' grip and aim poses in tracking space
+- trigger, grip, stick and button values
+- the game state and control scheme
+- the drawn aim ray next to the ray the game's aim sensor really used (with the angle between them)
+- the game's target and how far it is from the ray
+- the belt height and the duck offset
+
+It also logs one line for every pointer press and release (with the selected menu entry), turn, duck, recenter
+(with its cause, such as button or runtime) and vibration. Turn it on, play the moment that goes wrong, and send
+the log.
 
 Command-line flags (Steam launch options, after `%command%`) override the file:
 
@@ -179,7 +237,8 @@ After building, `PotionVR.dll` is copied into `<game>/Mods`; add `-p:NoDeploy=tr
 ## Testing without a headset
 
 **Unit tests** cover the controller mapping (`src/Input/ControlMapper.cs`: deadzone, snap/smooth turn, trigger
-hysteresis, button mapping in gameplay and menus, recenter hold, left-handed swap). They need no game files:
+hysteresis, button mapping in gameplay and menus, recenter hold and its centred-stick rule, left-handed swap) and the
+belt, pouring and gesture maths. They need no game files:
 
 ```sh
 dotnet test tests/PotionVR.Tests
@@ -220,10 +279,20 @@ Script commands (one per line, `#` starts a comment; angles in degrees):
 | `pourover left\|right` | Hold that hand's bottle tilted over the other hand's bottle. |
 | `tilt left\|right DEGREES` | Roll a hand about its aim direction. |
 | `expect lefthand=\|righthand=empty\|full`, `held=N`, `raised=`, `thrown=`, `aim=` | More checks. |
+| `noise 0..1` | Add sensor noise like a real controller (trigger/grip rest values, stick drift, tremble). |
+| `quest DEGREES` | Derive the grip pose from the scripted (aim) pose like a real controller: grip pitched against the aim ray (0: same pose). |
+| `handrot left\|right PITCH YAW ROLL` | Turn a controller, keeping its position. |
+| `aimcheck [MAXDEG]` | Log the drawn ray, the game's aim ray and target; with MAXDEG, fail if the game's ray or its focused target is off the drawn ray. |
+| `debuginput 0\|1`, `desktopview mirror\|spectator\|off` | Switch these settings for the run. |
+| `setpref KEY VALUE` | Edit `MelonPreferences.cfg` like a player would (exercises the hot reload). |
+| `uidump` | Log the UI under the pointer, the Input System devices and the control scheme. |
+| `expect window=NAME`, `duck=down\|up`, `recenters=N`, `xrdevices=disabled`, `beltdrop=M`, `setting:KEY=VALUE` | More checks. |
 | `quit` | Log the failure count and quit the game. |
 
 Example scripts: `tests/scripts/smoke.txt` (XR starts, menu renders in both eyes), `lab.txt` (continue the save,
-look, turn, walk, pause), `move.txt`.
+look, turn, walk, pause), `move.txt`, `menu_real.txt` and `lab_real.txt` (real-controller conventions: noise, grip
+and aim poses apart, trigger click in the main menu, aim straight down, duck with a clicking stick, belt at 45°, hot
+reload, desktop views).
 
 ## Co-op mod compatibility
 
@@ -242,6 +311,27 @@ co-op mod reads nothing this mod overrides in a harmful way. Known limits:
   keyboard, and while a text box is focused only Enter/Escape on the keyboard (or a mouse click) leaves it;
   the controller's Cancel button is blocked there. Host/join from the list works with controllers.
 - **Undo (X) does nothing while connected:** the co-op mod disables undo in co-op.
+
+## Known issues
+
+Open items, roughly by priority. Tested headless only unless marked otherwise.
+
+- **Needs a headset check** (fixed in the simulator, not yet confirmed on a real headset):
+  - trigger clicks in menus
+  - live desktop window (left-eye mirror)
+  - controller aim matching the laser
+  - belt height
+  - duck with a clicking stick
+- **Desktop spectator view** (`DesktopView = spectator`) is experimental and renders only the background. Use `mirror` (the default).
+- **No post-processing in VR.** URP post-processing renders black under OpenXR multi-pass in this build, so it is turned off. The scene is darker than on a monitor, with no bloom or colour grading.
+- **Hand-held bottles and the aim ray draw on top of everything** (the game's hand overlay camera).
+- **Floor height is not calibrated.** The game's eye is at 1.82 m, so floor bottles need `DuckHeight` or a little bending.
+- **Apron bottles** can be taken from and returned to the belt, but not poured or shelved by hand. Untested in-game.
+- **The pause panel is small.** Tune `MenuWidth` / `MenuDistance`.
+- **Button prompts flip:** while pointing, the game's prompts show keyboard/mouse symbols.
+- **Co-op:**
+  - the co-op mod's status bar and name labels (IMGUI) are not visible in the headset
+  - co-op text boxes can't be left with B (keyboard needed)
 
 ## License
 

@@ -30,6 +30,23 @@ namespace PotionVR
             Log.Msg(sb.ToString());
         }
 
+        static Il2CppCodeBase.Services.InputService.InputService _input;
+
+        /// <summary>The game's control scheme (it switches to whichever device was used last) and PlayerInput's pairing.</summary>
+        public static string ControlScheme()
+        {
+            if (_input == null)
+                _input = Object.FindFirstObjectByType<Il2CppCodeBase.Services.InputService.InputService>();
+            if (_input == null)
+                return "-";
+            var pi = _input._playerInput;
+            var devices = "";
+            if (pi != null)
+                foreach (var d in pi.devices)
+                    devices += d.name + " ";
+            return $"{_input.CurrentControlScheme} (PlayerInput {(pi != null ? pi.currentControlScheme : "-")}: {devices.Trim()})";
+        }
+
         public static void DumpCanvases()
         {
             var sb = new StringBuilder("canvases:");

@@ -14,6 +14,8 @@ namespace PotionVR.Hands
         public static eAimTarget Target;
         public static eAimTarget Confirm;
         public static string Focused = "-";
+        /// <summary>World position of the focused/aimed thing (NaN when none).</summary>
+        public static UnityEngine.Vector3 FocusedPosition = new(float.NaN, 0f, 0f);
         public static string Raised = "-";
         public static int Held;
         public static ePourMode PourMode;
@@ -55,6 +57,7 @@ namespace PotionVR.Hands
             if (focused == null) focused = d.AimedPotion.Value;
             if (focused == null) focused = d.FocusedSlot.Value;
             if (focused == null) focused = d.FocusedVat.Value;
+            FocusedPosition = focused is UnityEngine.Component fc && fc != null ? fc.transform.position : new UnityEngine.Vector3(float.NaN, 0f, 0f);
             var raised = d.RaisedPotion.Value;
             Raised = raised != null ? raised.name : "-";
 

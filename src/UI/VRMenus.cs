@@ -15,8 +15,9 @@ namespace PotionVR.UI
     /// </summary>
     internal static class VRMenus
     {
-        /// <summary>Panel distance and width in meters.</summary>
-        public const float Distance = 1.6f, Width = 1.9f;
+        /// <summary>Panel distance and width in meters (settings MenuDistance, MenuWidth).</summary>
+        static float Distance => Settings.MenuDistance;
+        static float Width => Settings.MenuWidth;
 
         sealed class Converted
         {

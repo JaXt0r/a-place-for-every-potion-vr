@@ -1,0 +1,28 @@
+# Probe: does the game's target follow the controller ray at steep angles, with the hand away from the head?
+head 0 1.6 0 0 0 0
+wait 12
+tap right primary
+waitstate Playing 90
+wait 3
+walkto potion 0 0.8 20
+wait 1.5
+head 0 1.6 0 0 0 0
+handat right potion 0 0.6
+handrot right 90 0 0
+wait 0.5
+log -- head forward, hand 60 cm above a floor bottle, straight down
+aimcheck
+state
+handrot right 89 0 0
+wait 0.5
+aimcheck
+handrot right 80 0 0
+wait 0.5
+aimcheck
+head 0 1.6 0 45 0 0
+handrot right 90 0 0
+wait 0.5
+log -- head 45 down
+aimcheck
+screenshot probe
+quit

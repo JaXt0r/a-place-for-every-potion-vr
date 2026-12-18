@@ -117,6 +117,12 @@ namespace PotionVR.UI
             _down = _down ? hand.Trigger > 0.35f : hand.Trigger > 0.6f;
             if (_down && !wasDown)
                 VRInput.Haptic(!Settings.Mapper.LeftHanded, 0.3f, 0.03f); // click
+            if (_down != wasDown && Settings.DebugInput)
+            {
+                var es = UnityEngine.EventSystems.EventSystem.current;
+                var sel = es != null && es.currentSelectedGameObject != null ? es.currentSelectedGameObject.name : "-";
+                Log.Msg($"input: pointer {(_down ? "press" : "release")} (trigger {hand.Trigger:F2}, selected {sel}, scheme {Diagnostics.ControlScheme()})");
+            }
 
             // The game switches between gamepad and mouse controls on the last device used; moving the mouse a
             // fraction of a pixel whenever the controller turns counts as using it, so pointing takes over from

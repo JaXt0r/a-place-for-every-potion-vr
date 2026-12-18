@@ -17,17 +17,20 @@ STATE=${XDG_RUNTIME_DIR:-/tmp}/potionvr-test; mkdir -p "$STATE"
 
 "$ROOT/tools/deploy-tests.sh" >/dev/null
 
-# Headless Monado (null compositor; stdin must stay open, so a fifo). Reuse one that is already serving.
-if pgrep -x monado-service >/dev/null; then
-    [ -S "$XDG_RUNTIME_DIR/monado_comp_ipc" ] || { echo "monado-service runs without its socket: stop it first"; exit 1; }
-else
-    rm -f "$XDG_RUNTIME_DIR/monado_comp_ipc"; [ -p "$STATE/monado.stdin" ] || mkfifo "$STATE/monado.stdin"
-    SIMULATED_ENABLE=1 QWERTY_ENABLE=1 XRT_COMPOSITOR_NULL=1 monado-service <>"$STATE/monado.stdin" >"$STATE/monado.log" 2>&1 &
-    echo $! >"$STATE/monado.pid"
-    for _ in $(seq 20); do [ -S "$XDG_RUNTIME_DIR/monado_comp_ipc" ] && break; sleep 0.5; done
-    [ -S "$XDG_RUNTIME_DIR/monado_comp_ipc" ] || { echo "monado failed to start, see $STATE/monado.log"; exit 1; }
-    echo "started monado (pid $(cat "$STATE/monado.pid")); stop with: kill \$(cat $STATE/monado.pid)"
+# Headless Monado (null compositor; stdin must stay open, so a fifo). A fresh one per run: a Monado that served an
+# earlier game session can leave the next game hanging at graphics device creation.
+if [ -f "$STATE/monado.pid" ] && kill -0 "$(cat "$STATE/monado.pid")" 2>/dev/null; then
+    kill "$(cat "$STATE/monado.pid")"
+    for _ in $(seq 20); do kill -0 "$(cat "$STATE/monado.pid")" 2>/dev/null || break; sleep 0.5; done
 fi
+if pgrep -x monado-service >/dev/null; then
+    echo "a monado-service not started by this runner is running: stop it first"; exit 1
+fi
+rm -f "$XDG_RUNTIME_DIR/monado_comp_ipc"; [ -p "$STATE/monado.stdin" ] || mkfifo "$STATE/monado.stdin"
+SIMULATED_ENABLE=1 QWERTY_ENABLE=1 XRT_COMPOSITOR_NULL=1 env ${MONADO_ENV:-} monado-service <>"$STATE/monado.stdin" >"$STATE/monado.log" 2>&1 &
+echo $! >"$STATE/monado.pid"
+for _ in $(seq 20); do [ -S "$XDG_RUNTIME_DIR/monado_comp_ipc" ] && break; sleep 0.5; done
+[ -S "$XDG_RUNTIME_DIR/monado_comp_ipc" ] || { echo "monado failed to start, see $STATE/monado.log"; exit 1; }
 MONADO_JSON=$(readlink -f "$(dirname "$(readlink -f "$(command -v monado-service)")")/../share/openxr/1/openxr_monado.json")
 
 # Proton only bridges OpenXR into the game if an OpenVR path registry exists; point it at xrizer.
@@ -38,7 +41,12 @@ elif [ ! -f "$G/PotionVR/openvrpaths.vrpath" ]; then
 fi
 
 sed -i "s#^TestScript = .*#TestScript = \"PotionVR/tests/$NAME.txt\"#" "$P"
-trap 'sed -i "s#^TestScript = .*#TestScript = \"\"#" "$P"' EXIT
+cleanup() {
+    sed -i "s#^TestScript = .*#TestScript = \"\"#" "$P"
+    kill "$(cat "$STATE/monado.pid" 2>/dev/null)" 2>/dev/null || true
+}
+trap cleanup EXIT
+stop_game() { pkill -f 'A Place for Every Potion\.exe' || true; pkill -f 'system32\\steam\.exe .*A Place for Every Potion' || true; }
 
 before=$(stat -c %Y "$L" 2>/dev/null || echo 0); START=$(date +%s)
 if pgrep -x steam >/dev/null; then steam -shutdown >/dev/null 2>&1 || true; for _ in $(seq 30); do pgrep -x steam >/dev/null || break; sleep 1; done; fi
@@ -51,9 +59,12 @@ done
 tail -n +1 -F "$L" 2>/dev/null > >(grep -E --line-buffered "PotionVR|^\s{2}|rror|xception" \
     | grep -vE --line-buffered "Il2CppInterop|OpenXR step|XrVisible|XrSynchronized|XrFocused") &
 TP=$!
-sleep 15
+# Watchdog: the mod logs its version once Unity is up; a launch stuck before that never recovers.
+for _ in $(seq 90); do grep -q "PotionVR v" "$L" && break; sleep 1; done
+if ! grep -q "PotionVR v" "$L"; then echo "HUNG: the game did not get past startup in 90 s, stopped it"; stop_game; kill $TP; exit 2; fi
+sleep 5
 while pgrep -f 'A Place for Every Potion\.exe' >/dev/null; do
-    sleep 2; [ $(( $(date +%s) - START )) -gt "$TIMEOUT" ] && { echo "TIMEOUT: game still running"; break; }
+    sleep 2; [ $(( $(date +%s) - START )) -gt "$TIMEOUT" ] && { echo "TIMEOUT: game still running, stopped it"; stop_game; break; }
 done
 sleep 1; kill $TP 2>/dev/null || true
 echo "screenshots: $G/PotionVR/tests/out"

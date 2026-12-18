@@ -37,6 +37,7 @@ namespace PotionVR
 
         public override void OnUpdate()
         {
+            Settings.Tick(Time.unscaledTime);
             if (!Settings.Enabled)
                 return;
             try
@@ -48,11 +49,15 @@ namespace PotionVR
                 VRInput.Update();
                 if (Active)
                 {
+                    XRDeviceGuard.Tick(Time.unscaledTime);
                     VRRig.Resolve();
                     VRMenus.Tick();
                     VRPointer.Tick();
                     MapControls();
                     VRCanvases.Tick();
+                    Hands.Crosshair.Tick(Time.unscaledTime);
+                    DesktopView.Tick();
+                    InputDebug.Tick(Time.unscaledTime);
                 }
             }
             catch (Exception e) { Log.Error($"update: {e}"); }
@@ -139,7 +144,7 @@ namespace PotionVR
                 if (XRSession.SpaceChanged)
                 {
                     XRSession.SpaceChanged = false;
-                    VRRig.RequestRecenter();
+                    VRRig.RequestRecenter("runtime (reference space changed, e.g. the headset's own recenter)");
                 }
                 VRInput.Update();
                 VRRig.Apply();
@@ -147,6 +152,7 @@ namespace PotionVR
                 Hands.PotionBelt.BeforeRender();
                 Hands.AimRay.Draw();
                 VRPointer.Draw();
+                DesktopView.BeforeRender();
             }
             catch (Exception e) { Log.Error($"before render: {e}"); }
         }
@@ -162,18 +168,32 @@ namespace PotionVR
             var gameplay = GameState.InGameplay && VRRig.InLevel;
             var duckable = gameplay && VRRig.DrivesHero && Hands.PotionBelt.Enabled;
             _duck.Height = Settings.DuckHeight;
+            _duck.Seconds = Settings.DuckSeconds;
+            var duckWas = _duck.Held;
             VRRig.DuckOffset = _duck.Update(mainPad.StickY, duckable, Time.unscaledDeltaTime);
+            if (_duck.Held != duckWas && Settings.DebugInput)
+                Log.Msg($"input: duck {(_duck.Held ? "down" : "up")} (stick y {mainPad.StickY:F2}, {Settings.DuckHeight:F2} m)");
             if (duckable && mainPad.StickY < 0f)
+            {
+                // The stick is zeroed for the mapper (no bottle selection downwards): drop its click too, or a stick
+                // pushed down hard enough to click would look centred and recenter.
+                if (mainPad.StickY < -0.3f)
+                    mainPad.StickClick = false;
                 mainPad.StickY = 0f;
+            }
             if (gameplay && Hands.PotionBelt.Enabled)
                 mainPad.Grip = 0f; // belt: the grips hold bottles; raising is the tilt's job
             var pad = _mapper.Map(mainPad, ToPad(off), gameplay, Time.unscaledDeltaTime);
             Hands.PotionBelt.Tick(ref pad, Time.unscaledDeltaTime);
             Hands.HandGestures.Apply(ref pad, Time.unscaledDeltaTime);
             if (pad.Turn != 0f)
+            {
                 VRRig.Turn(pad.Turn);
+                if (Settings.DebugInput)
+                    Log.Msg($"input: turn {pad.Turn:F1} deg");
+            }
             if (pad.Recenter)
-                VRRig.RequestRecenter();
+                VRRig.RequestRecenter("button");
             VirtualGamepad.Send(pad);
         }
 

@@ -14,6 +14,14 @@ namespace PotionVR.Hands
     internal static class HandGestures
     {
         static readonly TiltPour Tilt = new();
+
+        /// <summary>Settings (re)loaded: tilt angles and throw speed.</summary>
+        public static void ApplySettings()
+        {
+            Tilt.EnterDegrees = Settings.TiltPourDegrees;
+            Tilt.ExitDegrees = System.Math.Min(Settings.TiltStopDegrees, Settings.TiltPourDegrees - 5f);
+            Flick.MinSpeed = Settings.ThrowSpeed;
+        }
         static readonly FlickThrow Flick = new();
         static readonly ButtonPulse Confirm = new();
         static readonly ButtonPulse Drop = new();

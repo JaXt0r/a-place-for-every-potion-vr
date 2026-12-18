@@ -27,6 +27,8 @@ namespace PotionVR.Test
     /// </summary>
     internal static class TestHarness
     {
+        static int _heldBase;
+
         static readonly Queue<string> Lines = new();
         static string _dir;
         static float _waitUntil;
@@ -234,6 +236,33 @@ namespace PotionVR.Test
                     Log.Msg($"[test] handat {a[1]} {a[2]} #{n}: {name} world {p} tracking {tr} ({dist:F2} m from the eye)");
                     break;
                 }
+                case "setpref":
+                    // setpref <Key> <value as written in the cfg>: edit MelonPreferences.cfg (hot reload test)
+                    Settings.EditFile(a[1], string.Join(" ", a, 2, a.Length - 2));
+                    Log.Msg($"[test] edited {a[1]} in the settings file");
+                    break;
+                case "debuginput":
+                    Settings.DebugInputOverride = a[1] == "1";
+                    break;
+                case "desktopview":
+                    Settings.DesktopViewOverride = a[1];
+                    break;
+                case "heldbase":
+                    _heldBase = PotionVR.Hands.AimTracker.Held;
+                    Log.Msg($"[test] held base {_heldBase}");
+                    break;
+                case "quest":
+                    // quest <grip pitch degrees>: grip pose derived from the aim pose like a real controller (0: off)
+                    VRInput.SimGripPitch = F(a[1]);
+                    break;
+                case "noise":
+                    // noise <0..1>: real-controller sensor noise on the simulated hands (see VRInput.SimNoise)
+                    VRInput.SimNoise = F(a[1]);
+                    break;
+                case "handrot":
+                    // handrot <left|right> <pitch> <yaw> <roll>: rotate the hand in tracking space, keep its position
+                    Hand(a[1], (ref HandState h) => { h.Rotation = h.AimRotation = Quaternion.Euler(F(a[2]), F(a[3]), F(a[4])); });
+                    break;
                 case "pourover":
                 {
                     // pourover <src left|right>: hold the source hand's bottle tilted over the other hand's bottle
@@ -273,6 +302,25 @@ namespace PotionVR.Test
                     Log.Msg(sb.ToString());
                     break;
                 }
+                case "aimcheck":
+                    Log.Msg("[test] " + PotionVR.Hands.AimDiagnostics.Report());
+                    if (a.Length > 1)
+                    {
+                        var max = F(a[1]);
+                        // 1) the ray the game's aim sensor really used must be the drawn one
+                        var gameOff = PotionVR.Hands.AimDiagnostics.GameRayAngle();
+                        if (!(gameOff <= 2f))
+                            Fail($"aimcheck: the game's aim ray is {gameOff:F1} deg off the drawn ray");
+                        // 2) a focused target must lie on it (with a full hand the game targets surfaces: nothing focused)
+                        var ang = PotionVR.Hands.AimDiagnostics.FocusAngle();
+                        if (float.IsNaN(ang))
+                            Log.Msg($"[test] ok game ray {gameOff:F1} deg off the drawn ray; nothing focused");
+                        else if (!(ang <= max))
+                            Fail($"aimcheck: focused target is {ang:F1} deg off the ray (max {a[1]})");
+                        else
+                            Log.Msg($"[test] ok game ray {gameOff:F1} deg off the drawn ray, focused target within {ang:F1} deg");
+                    }
+                    break;
                 case "aimdebug":
                     PotionVR.Hands.ControllerAim.Debug = a[1] == "1";
                     PotionVR.Hands.HandGestures.Debug = a[1] == "1";
@@ -426,6 +474,9 @@ namespace PotionVR.Test
                     foreach (var b in m.leftClick.action.bindings)
                         sb.Append($"\n    click binding {b.effectivePath}");
             }
+            foreach (var d in UnityEngine.InputSystem.InputSystem.devices)
+                sb.Append($"\n  device #{d.deviceId} {d.name} layout={d.layout} enabled={d.enabled} updated={d.lastUpdateTime:F1}");
+            sb.Append($"\n  scheme {Diagnostics.ControlScheme()}");
             sb.Append($"\n  cursor lock={Cursor.lockState} visible={Cursor.visible} mouse={(UnityEngine.InputSystem.Mouse.current != null ? UnityEngine.InputSystem.Mouse.current.name : "-")}");
             Log.Msg(sb.ToString());
         }
@@ -564,6 +615,12 @@ namespace PotionVR.Test
             var desktop = Path.Combine(_dir, name + "_desktop.png");
             ScreenCapture.CaptureScreenshot(desktop);
             Log.Msg($"[test] screenshot {desktop}");
+            var spec = PotionVR.Rig.DesktopView.SpectatorTexture;
+            if (spec != null)
+            {
+                SaveTexture(spec, Path.Combine(_dir, name + "_spectator.png"));
+                Log.Msg($"[test] spectator {PotionVR.Rig.DesktopView.SpectatorInfo}");
+            }
             var display = XRSession.Display;
             if (display == null || !display.running)
                 return;
@@ -589,6 +646,19 @@ namespace PotionVR.Test
             }
         }
 
+        static void SaveTexture(RenderTexture rt, string file)
+        {
+            var previous = RenderTexture.active;
+            RenderTexture.active = rt;
+            var tex = new Texture2D(rt.width, rt.height, TextureFormat.RGBA32, false);
+            tex.ReadPixels(new Rect(0, 0, rt.width, rt.height), 0, 0);
+            tex.Apply();
+            RenderTexture.active = previous;
+            File.WriteAllBytes(file, ImageConversion.EncodeToPNG(tex));
+            UnityEngine.Object.Destroy(tex);
+            Log.Msg($"[test] screenshot {file}");
+        }
+
         static void State()
         {
             var cam = VRRig.Camera;
@@ -604,10 +674,29 @@ namespace PotionVR.Test
                     $" aim={PotionVR.Hands.AimTracker.Target}/{PotionVR.Hands.AimTracker.Confirm} on {PotionVR.Hands.AimTracker.Focused}");
         }
 
+        /// <summary>kv: the wanted window name part; returns it when an open window matches, else the open windows.</summary>
+        static string OpenWindows(string want)
+        {
+            var root = GameObject.Find("UISetup(Clone)/WindowsContainerCanvas");
+            if (root == null)
+                return "no window canvas";
+            var names = new System.Collections.Generic.List<string>();
+            for (var i = 0; i < root.transform.childCount; i++)
+            {
+                var c = root.transform.GetChild(i);
+                if (!c.gameObject.activeInHierarchy)
+                    continue;
+                if (c.name.IndexOf(want, StringComparison.OrdinalIgnoreCase) >= 0)
+                    return want;
+                names.Add(c.name);
+            }
+            return string.Join(",", names);
+        }
+
         static void Expect(string expression)
         {
             var kv = expression.Split('=');
-            var actual = kv[0] switch
+            var actual = kv[0].StartsWith("setting:") ? Settings.Get(kv[0].Substring(8)) : kv[0] switch
             {
                 "state" => GameState.Current.ToString(),
                 "xr" => XRSession.Current.ToString(),
@@ -615,10 +704,18 @@ namespace PotionVR.Test
                 "gamepad" => VirtualGamepad.Exists.ToString().ToLowerInvariant(),
                 "aim" => PotionVR.Hands.AimTracker.Target.ToString(),
                 "raised" => (PotionVR.Hands.AimTracker.Raised != "-").ToString().ToLowerInvariant(),
-                "held" => PotionVR.Hands.AimTracker.Held.ToString(),
+                // held=N absolute; held=+N / -N relative to the count at "heldbase" (independent of the save)
+                "held" => kv[1].StartsWith("+") || kv[1].StartsWith("-")
+                    ? (PotionVR.Hands.AimTracker.Held - _heldBase).ToString("+0;-0;+0")
+                    : PotionVR.Hands.AimTracker.Held.ToString(),
                 "lefthand" => PotionVR.Hands.PotionBelt.Describe().Contains("left=-") ? "empty" : "full",
                 "righthand" => PotionVR.Hands.PotionBelt.Describe().Contains("right=-") ? "empty" : "full",
                 "thrown" => (PotionVR.Hands.HandGestures.LastThrow != "-").ToString().ToLowerInvariant(),
+                "window" => OpenWindows(kv[1]),
+                "beltdrop" => PotionVR.Hands.PotionBelt.S.Drop.ToString("F2", System.Globalization.CultureInfo.InvariantCulture),
+                "xrdevices" => PotionVR.Input.XRDeviceGuard.EnabledCount() == 0 ? "disabled" : "enabled",
+                "duck" => VRRig.DuckOffset > 0.3f ? "down" : "up",
+                "recenters" => VRRig.RecenterCount.ToString(),
                 _ => "?",
             };
             if (string.Equals(actual, kv[1], StringComparison.OrdinalIgnoreCase))

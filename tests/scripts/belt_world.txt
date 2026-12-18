@@ -7,7 +7,8 @@ waitstate Playing 90
 wait 3
 hand left -0.25 1.0 0.3 0 0 0
 hand right 0.25 1.0 0.3 0 0 0
-expect held=2
+heldbase
+expect held=+0
 # walk up to the nearest bottle lying on the floor
 walkto potion 0 0.5 20
 wait 0.5
@@ -23,7 +24,7 @@ screenshot duck_reach
 grip right 1
 wait 1.5
 belt
-expect held=3
+expect held=+1
 expect righthand=full
 screenshot duck_grabbed
 stick right 0 0
@@ -43,7 +44,7 @@ grip right 0
 wait 1.5
 belt
 mech 0
-expect held=2
+expect held=+0
 expect righthand=empty
 screenshot shelved
 # throw: take belt bottle 0 with the right hand and swing it forward
@@ -59,6 +60,6 @@ expect righthand=full
 swing right 0 0.3 0.6 0.2 release
 wait 1.5
 belt
-expect held=1
+expect held=-1
 expect thrown=true
 quit

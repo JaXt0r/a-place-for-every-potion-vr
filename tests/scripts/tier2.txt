@@ -29,13 +29,14 @@ wait 0.5
 log aim with the hand while the head looks up
 state
 expect aim=GrabbablePotion
-expect held=2
+heldbase
+expect held=+0
 screenshot t2_aim
 tap right trigger 0.3
 wait 1.5
 log grabbed
 state
-expect held=3
+expect held=+1
 # tilt: lifts the selected bottle (no pour target here), straightening lowers it
 hand left -0.2 1.3 0.35 -10 0 120
 wait 0.8
