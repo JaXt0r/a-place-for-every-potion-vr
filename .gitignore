@@ -136,3 +136,10 @@ crashlytics-build.properties
 
 # Auto-generated cache in Assets folder
 /[Aa]ssets/[Ss]ceneDependencyCache*
+
+bin/
+obj/
+*.user
+!PotionVR.csproj
+!tools/asmdump/asmdump.csproj
+*.sublime-workspace

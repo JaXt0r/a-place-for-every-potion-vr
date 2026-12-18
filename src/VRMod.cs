@@ -1,0 +1,157 @@
+using System;
+using System.IO;
+using MelonLoader;
+using PotionVR.Input;
+using PotionVR.Rig;
+using PotionVR.Test;
+using PotionVR.UI;
+using PotionVR.XR;
+using UnityEngine;
+
+[assembly: MelonInfo(typeof(PotionVR.VRMod), "PotionVR", "0.1.0", "JaXt0r")]
+[assembly: MelonGame("CubeQuad", "A Place for Every Potion")]
+
+namespace PotionVR
+{
+    /// <summary>
+    /// Entry point. Starts OpenXR on the first frame, then every frame: read headset and controllers, feed the
+    /// virtual gamepad, keep menus visible, and put the head pose on the camera.
+    /// </summary>
+    public class VRMod : MelonMod
+    {
+        /// <summary>OpenXR is running and the mod drives the view.</summary>
+        public static bool Active => XRSession.Current == XRSession.State.Running;
+
+        bool _started;
+        ControlMapper _mapper;
+
+        public override void OnInitializeMelon()
+        {
+            Log.Instance = LoggerInstance;
+            Settings.Init();
+            _mapper = new ControlMapper(Settings.Mapper);
+            if (!Settings.Enabled)
+                Log.Msg("VR is disabled (PotionVR.Enabled = false or --no-vr)");
+        }
+
+        public override void OnUpdate()
+        {
+            if (!Settings.Enabled)
+                return;
+            try
+            {
+                if (!_started)
+                    Start();
+
+                TestHarness.Tick();
+                VRInput.Update();
+                if (Active)
+                {
+                    VRRig.Resolve();
+                    MapControls();
+                    VRCanvases.Tick();
+                }
+            }
+            catch (Exception e) { Log.Error($"update: {e}"); }
+        }
+
+        static bool _beforeRenderSeen;
+
+        public override void OnLateUpdate()
+        {
+            // Fallback until the before-render hook is seen firing: keep OpenXR's event pump going.
+            if (!_beforeRenderSeen && XRSession.Current != XRSession.State.Idle)
+                XRSession.Pump();
+            if (!Active)
+                return;
+            try { VRRig.Apply(); }
+            catch (Exception e) { Log.Error($"late update: {e}"); }
+        }
+
+        public override void OnSceneWasLoaded(int buildIndex, string sceneName)
+        {
+            Log.Msg($"scene loaded: {sceneName}");
+            VRRig.Forget();
+        }
+
+        public override void OnApplicationQuit() => XRSession.Shutdown();
+
+        void Start()
+        {
+            _started = true;
+            if (Settings.TestScript != null)
+                TestHarness.Load(Path.IsPathRooted(Settings.TestScript)
+                    ? Settings.TestScript
+                    : Path.Combine(MelonLoader.Utils.MelonEnvironment.GameRootDirectory, Settings.TestScript));
+
+            if (!XRSession.FilesPresent(out var missing))
+            {
+                Log.Error($"OpenXR plugin not installed ({missing} missing). Run tools/install-openxr.sh. VR stays off.");
+                return;
+            }
+
+            var loader = Path.Combine(XRSession.PluginDir, "openxr_loader.dll");
+            if (string.Equals(Settings.Runtime, "mock", StringComparison.OrdinalIgnoreCase))
+                UseMockRuntime();
+
+            XRDevices.Resolve();
+            if (!XRSession.Initialize(loader))
+                return;
+
+        }
+
+        /// <summary>
+        /// Unity's mock OpenXR runtime: the real Khronos loader, pointed at the mock through a runtime manifest
+        /// (as the OpenXR package does in the editor). No headset or VR software needed.
+        /// </summary>
+        static void UseMockRuntime()
+        {
+            var dir = Path.Combine(MelonLoader.Utils.MelonEnvironment.GameRootDirectory, "PotionVR", "MockRuntime");
+            var manifest = Path.Combine(dir, "unity-mock-runtime.json");
+            File.WriteAllText(manifest, "{ \"file_format_version\": \"1.0.0\", \"runtime\": { \"api_version\": \"1.0\", " +
+                                        "\"name\": \"Unity Mock Runtime\", \"library_path\": \".\\\\mock_runtime.dll\" } }");
+            Environment.SetEnvironmentVariable("XR_RUNTIME_JSON", manifest);
+            Log.Msg($"using the mock OpenXR runtime ({manifest})");
+        }
+
+        /// <summary>After all LateUpdates, right before rendering: pump OpenXR, then the freshest head pose.</summary>
+        internal static void OnBeforeRender()
+        {
+            _beforeRenderSeen = true;
+            try
+            {
+                XRSession.Pump();
+                if (!Active)
+                    return;
+                if (!VirtualGamepad.Exists)
+                    VirtualGamepad.Create();
+                if (XRSession.SpaceChanged)
+                {
+                    XRSession.SpaceChanged = false;
+                    VRRig.RequestRecenter();
+                }
+                VRInput.Update();
+                VRRig.Apply();
+            }
+            catch (Exception e) { Log.Error($"before render: {e}"); }
+        }
+
+        void MapControls()
+        {
+            var main = Settings.Mapper.LeftHanded ? VRInput.Left : VRInput.Right;
+            var off = Settings.Mapper.LeftHanded ? VRInput.Right : VRInput.Left;
+            var pad = _mapper.Map(ToPad(main), ToPad(off), GameState.InGameplay && VRRig.InLevel, Time.unscaledDeltaTime);
+            if (pad.Turn != 0f)
+                VRRig.Turn(pad.Turn);
+            if (pad.Recenter)
+                VRRig.RequestRecenter();
+            VirtualGamepad.Send(pad);
+        }
+
+        static PadIn ToPad(in HandState h) => new()
+        {
+            StickX = h.Stick.x, StickY = h.Stick.y, Trigger = h.Trigger, Grip = h.Grip,
+            Primary = h.Primary, Secondary = h.Secondary, StickClick = h.StickClick, Menu = h.Menu,
+        };
+    }
+}

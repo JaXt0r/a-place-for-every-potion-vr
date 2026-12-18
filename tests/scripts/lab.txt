@@ -1,0 +1,55 @@
+# Lab test: continue the save, then look, turn, walk. Checks the headset drives the hero's view.
+log lab test start
+head 0 1.6 0 0 0 0
+wait 12
+expect xr=Running
+state
+screenshot menu
+# The main menu's first entry (Continue) is selected: A submits.
+tap right primary
+waitstate Playing 90
+wait 4
+expect inlevel=true
+state
+screenshot lab_forward
+# look left 60 degrees: hero yaw must follow
+head 0 1.6 0 0 -60 0
+wait 1
+state
+screenshot lab_look_left
+# look down 30 degrees: hero pitch follows
+head 0 1.6 0 30 0 0
+wait 1
+state
+screenshot lab_look_down
+head 0 1.6 0 0 0 0
+# snap turn right (right stick), expect rig yaw +30
+stick right 1 0
+wait 0.3
+stick right 0 0
+wait 0.5
+state
+screenshot lab_turned
+# walk forward 1.5 s
+stick left 0 1
+wait 1.5
+stick left 0 0
+wait 0.5
+state
+screenshot lab_walked
+# lean 30 cm forward physically: camera moves, hero does not
+head 0 1.6 0.3 0 0 0
+wait 0.5
+state
+# pause menu (menu button), menu should be world-locked
+tap left menu
+wait 1.5
+state
+screenshot pause
+head 0 1.6 0.3 0 40 0
+wait 0.5
+screenshot pause_look_right
+tap left menu
+wait 1
+state
+quit

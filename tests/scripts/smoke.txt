@@ -1,0 +1,17 @@
+# Smoke test: XR starts, the main menu renders in both eyes, the virtual gamepad exists.
+log smoke test start
+head 0 1.6 0 0 0 0
+wait 20
+state
+expect xr=Running
+expect gamepad=true
+screenshot menu
+# look left and right: the menu camera should stay, the view should turn
+head 0 1.6 0 0 -40 0
+wait 1
+screenshot menu_look_left
+head 0 1.6 0 10 40 0
+wait 1
+screenshot menu_look_right
+state
+quit
